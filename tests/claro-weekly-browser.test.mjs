@@ -14,10 +14,10 @@ test('aba semanal independente exporta todas as páginas no modelo Claro e trata
   page.on('pageerror',error=>errors.push(error.message));await page.clock.install({time:new Date('2026-11-25T18:00:00Z')});
   const row=(id,date,extra={})=>({ID:id,Descrição:'Equipamento de teste','Onde está':'CLARO',Status:'03-REPARADO',REGIONAL:'Bahia','UF - REGIONAL':'Bahia - BA',CD:'Salvador','Data recebimento na Livion':date,'Centro':'0007193','Nota Fiscal Claro':'000123','Nº de Série':'00000012345678901234567890','BP/SGP/NS (Nº EQUIPAMENTO)':'0009','Data Entrega na Claro':'25/11/2026',_entregaFormula:true,...extra});
   const rows=Array.from({length:120},(_,i)=>row('ANTERIOR'+i,'20/11/2026'));rows.push(row('SEGUNDA','16/11/2026'),row('SABADO','21/11/2026'),row('ATUAL','23/11/2026',{'Onde está':'LIVION'}),row('HOJE','25/11/2026',{'Onde está':'LIVION',CD:'Recife'}),row('FUTURO','26/11/2026'),row('SEM-DATA',''));
-  let failTemplate=false;
+  let failTemplate=false,sourceFailure=null;
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
-   if(url.pathname.endsWith('/claro-data'))return route.fulfill({json:{ok:true,rows,updatedAt:'2026-11-25T18:00:00Z'}});
+   if(url.pathname.endsWith('/claro-data'))return route.fulfill({json:sourceFailure||{ok:true,rows,updatedAt:'2026-11-25T18:00:00Z'}});
    if(url.hostname==='cdn.jsdelivr.net')return route.fulfill({contentType:'text/javascript',body:url.pathname.includes('exceljs')?readFileSync(process.env.EXCELJS_TEST_PACKAGE):''});
    if(url.hostname!=='claro.test')return route.abort();
    if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<script>window.__PORTAL_TOKEN__="teste"</script><iframe id="app" src="/cliente-claro.html" style="width:100%;height:100vh;border:0"></iframe>'});
@@ -44,5 +44,11 @@ test('aba semanal independente exporta todas as páginas no modelo Claro e trata
   await frame.locator('#weeklyCurrent').click();await page.screenshot({path:resolve(output,'weekly-desktop.png'),fullPage:true});
   await page.setViewportSize({width:430,height:900});await page.screenshot({path:resolve(output,'weekly-mobile.png'),fullPage:true});
   await frame.locator('[data-tab="base"]').click();assert.equal(await frame.locator('body > .app > section.filters').isVisible(),true);assert.equal(await frame.locator('#fSearch').inputValue(),'ATUAL');assert.deepEqual(errors,[]);
+  for(const failure of [{ok:false,error:'Colunas obrigatórias não encontradas: Descrição'},{ok:true},{rows:[{campo:'inválido'}]}]){
+   sourceFailure=failure;await frame.locator('#refreshBtn').click();await frame.locator('#sourceStatus').filter({hasText:'Falha na atualização'}).waitFor();
+   assert.match(await frame.locator('#baseCount').textContent(),/126/);assert.match(await frame.locator('#lastUpdate').textContent(),/Dados anteriores mantidos/);assert.match(await frame.locator('#liveDot').getAttribute('class'),/error/);
+  }
+  await page.reload();const failedFrame=page.frames().find(f=>f.url().includes('cliente-claro'));
+  await failedFrame.locator('#sourceStatus').filter({hasText:'Falha na atualização'}).waitFor();assert.match(await failedFrame.locator('#lastUpdate').textContent(),/Nenhum dado carregado/);assert.match(await failedFrame.locator('#liveDot').getAttribute('class'),/error/);
  }finally{await browser.close()}
 });
