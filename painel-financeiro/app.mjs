@@ -1,5 +1,5 @@
 import {attachTransceiversBridge} from './transceivers-bridge.mjs?v=4';
-import {attachAccountingReports} from './accounting-reports.mjs?v=1';
+import {attachAccountingReports} from './accounting-reports.mjs?v=2';
 const API = 'https://kvfjjtkwxxbvzlicwnrz.supabase.co/functions/v1/finance-api';
 const $ = id => document.getElementById(id);
 let token = '', generation = 0, pendingToken = null, exportUrl = null;
@@ -104,4 +104,5 @@ addEventListener('pagehide', () => { ++generation; clear(); });
 setInterval(async () => { if (!token) return; try { token = await portalToken(); await call('/access'); } catch (error) { ++generation; clear(); $('status').hidden = false; $('status').textContent = message(error); } }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !token) load(); });
 load();
+
 
