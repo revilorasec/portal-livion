@@ -52,3 +52,16 @@ test('signed check-boxes validates the actual write guards without changing any 
   h.data[1][client==='nokia'?24:31]='STATUS ALTERADO';assert.equal(h.call(payload).error,'CONFLICT');assert.equal(h.writes(),0);
  }
 });
+
+test('Claro accepts the renamed source columns for reading without changing item mappings', async()=>{
+ const h=setup('claro','false'),legacy=h.call({action:'read'});
+ for(const [i,name] of [[18,'Descrição do Material'],[19,'RESERVA'],[20,'Material'],[26,'Nº Equipamento']])h.data[0][i]=name;
+ const current=h.call({action:'read'});
+ assert.equal(current.ok,true,JSON.stringify(current));
+ assert.deepEqual(current.rows,legacy.rows);
+ assert.deepEqual(current.destinations,legacy.destinations);
+ assert.equal(h.writes(),0);
+ [h.data[0][19],h.data[0][20]]=[h.data[0][20],h.data[0][19]];
+ assert.equal(h.call({action:'read'}).error,'SCHEMA');
+ assert.equal(h.writes(),0);
+});
