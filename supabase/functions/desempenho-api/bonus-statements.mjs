@@ -23,4 +23,6 @@ export async function bonusStatements(req,user,db,out){
  const statements=await list(db,name,client);
  return out(200,{statements});
 }
-export const statementFilter=value=>encodeURIComponent('"'+String(value).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"');
+// These filters use eq, not in: quotes would become part of the compared value.
+// Encode the scalar itself, including the empty client used for Claro + Nokia.
+export const statementFilter=value=>encodeURIComponent(String(value));

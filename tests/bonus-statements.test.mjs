@@ -24,5 +24,7 @@ test('primeira emissão preservada, GET e filtro com caracteres especiais',async
  assert.equal((await bonusStatements(request(sample),user,db,out)).status,200);
  await bonusStatements(request({...sample,result:{...sample.result,bonus:999}}),user,db,out);
  const response=await bonusStatements(request(),user,db,out);assert.equal(response.body.statements[0].statement.result.bonus,2);
- assert.equal(decodeURIComponent(statementFilter('A"B,C')),'"A\\"B,C"');
+ assert.equal(decodeURIComponent(statementFilter('A"B,C')),'A"B,C');
+ assert.equal(statementFilter(''),'');
+ assert.equal(decodeURIComponent(statementFilter('LUIS FERNANDO')),'LUIS FERNANDO');
 });
