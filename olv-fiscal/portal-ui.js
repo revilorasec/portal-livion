@@ -2,6 +2,9 @@
   'use strict';
   window.voltarAoPortal=()=>{window.top.location.href=new URL('../',location.href).href;};
   fazerLogin=window.voltarAoPortal;
+  sair=window.voltarAoPortal;
+  document.querySelector('#usuarioMenuOpcoes button').textContent='Segurança da conta';
+  document.querySelector('#usuarioMenuOpcoes .usuario-sair').textContent='Voltar ao Portal';
   mostrarLogin=function(){document.getElementById('telaLogin').style.display='flex';document.getElementById('appPrincipal').style.display='none';};
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const formField=(label,id,value='',extra='')=>`<label class="campo"><span>${label}</span><input id="${id}" value="${escape(value)}" ${extra}></label>`;
@@ -67,3 +70,4 @@
   iniciarApp();
   setInterval(sincronizarSessao,30000);
 })();
+

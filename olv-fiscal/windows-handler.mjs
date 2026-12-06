@@ -21,7 +21,7 @@ export function createWindowsHandler({contextProvider,repositoryFactory,pdfGener
       const path=url.pathname.slice(position+marker.length),params=url.searchParams;
       if(params.has('empresa')&&params.get('empresa').toLowerCase()!=='rhcs'||params.has('company')&&params.get('company')!=='RHCS')throw new AppError(403,'COMPANY','Este aplicativo atende exclusivamente à RH Comércio.');
       if(['/api/login','/api/logout','/api/trocar-senha','/api/admin/encerrar-sic'].includes(path))throw new AppError(423,'PORTAL_ACCOUNT','A conta e a sessão são gerenciadas pelo Portal Livion.');
-      if(/\/transmitir$|\/cancelar$|\/cce$/.test(path)&&!path.startsWith('/api/romaneio/'))throw new AppError(423,'FISCAL_NOT_CONFIGURED','A transmissão fiscal de homologação depende da configuração e validação do certificado A1 web. Nenhuma nota real foi alterada.');
+      if(/\/transmitir$|\/cancelar$|\/cce$/.test(path)&&!path.startsWith('/api/romaneio/'))throw new AppError(423,'FISCAL_NOT_CONFIGURED','A transmissão fiscal, o cancelamento e a CC-e ainda não estão liberados nesta versão web de testes. O A1 permite testar a conexão de homologação.');
       const repo=repositoryFactory();
       if(req.method==='GET'){
         const download=path.match(/^\/api\/(?:arquivo|arquivo-autorizado|historico-erp\/arquivo)\/(xml|pdf)\/(\d{44})$/);
@@ -63,3 +63,4 @@ export function createWindowsHandler({contextProvider,repositoryFactory,pdfGener
 }
 function draftXML(draft){const esc=value=>String(value??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
   return '<?xml version="1.0" encoding="UTF-8"?><RascunhoOLV ambiente="homologacao" semValorFiscal="true"><identificacao>'+esc(draft.label)+'</identificacao><destinatario>'+esc(draft.dest.nome)+'</destinatario><itens>'+draft.itens.map(i=>'<item><codigo>'+esc(i.codigo)+'</codigo><descricao>'+esc(i.descricao)+'</descricao><quantidade>'+esc(i.quantidade)+'</quantidade><valorUnitario>'+esc(i.vlr_unit)+'</valorUnitario></item>').join('')+'</itens></RascunhoOLV>';}
+

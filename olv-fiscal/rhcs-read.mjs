@@ -49,7 +49,7 @@ export async function readWindows(repo,path,params,ctx){
   const get=key=>params.get(key)||'';
   if(path==='/api/sessao')return {logado:true,admin:ctx.administrator,usuario:ctx.user.email,nome:ctx.user.name,
     versao:VERSION,empresas:[{id:'rhcs',nome:'RH Comércio'}],empresa_atual:'rhcs',permissoes:{emitir:allowed(ctx,'RHCS','editar_rascunhos'),cadastros:allowed(ctx,'RHCS','cadastros'),cancelar_nfe:false},coordenacao:{tipo_cliente:'web'}};
-  if(path==='/api/emissao/estado')return {nivel:'aviso',texto:'Homologação RHCS — alterações isoladas do Windows. Notas reais não são emitidas neste ambiente.'};
+  if(path==='/api/emissao/estado')return {nivel:'aviso',texto:'Teste RHCS: consultas, cadastros e rascunhos disponíveis. Transmissão de NF-e e NFS-e ainda não liberada. Alterações isoladas do Windows.'};
   if(path==='/api/empresa-config')return companyConfig((await repo.data('DADOSEMPRESA'))[0]);
   if(path==='/api/devolucao/proxima'){
     const config=companyConfig((await repo.data('DADOSEMPRESA'))[0]);
@@ -134,3 +134,4 @@ export async function readWindows(repo,path,params,ctx){
   if(path==='/api/certificados')return [];
   return undefined;
 }
+
