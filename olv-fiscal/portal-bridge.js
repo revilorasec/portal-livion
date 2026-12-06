@@ -1,0 +1,32 @@
+(function(){
+  'use strict';
+  const nativeFetch=window.fetch.bind(window),API='https://kvfjjtkwxxbvzlicwnrz.supabase.co/functions/v1/olv-fiscal-hml-api/windows';
+  async function token(force=false){
+    let broker;try{broker=window.parent!==window&&window.parent.__PORTAL_GET_TOKEN__;}catch{}
+    if(typeof broker!=='function')throw Error('Abra o OLV Fiscal RHCS pelo Portal Livion para usar sua conta Microsoft.');
+    return broker(force);
+  }
+  window.fetch=async function(input,options={}){
+    const original=new URL(typeof input==='string'?input:input.url,location.href);
+    if(original.origin!==location.origin||!original.pathname.startsWith('/api/'))return nativeFetch(input,options);
+    try{
+      const target=new URL(API+original.pathname+original.search);target.searchParams.set('company','RHCS');
+      const headers=new Headers(options.headers||(input instanceof Request?input.headers:undefined));
+      headers.delete('X-SIC-CSRF');const method=String(options.method||(input instanceof Request?input.method:'GET')).toUpperCase();
+      if(!['GET','HEAD','OPTIONS'].includes(method)&&!headers.has('X-OLV-Request-ID'))headers.set('X-OLV-Request-ID',crypto.randomUUID());
+      const invoke=async force=>{headers.set('Authorization','Bearer '+await token(force));return nativeFetch(target.href,{...options,method,headers,credentials:'omit',cache:'no-store'});};
+      let response=await invoke(false);if(response.status===401)response=await invoke(true);return response;
+    }catch(error){return new Response(JSON.stringify({logado:false,erro:error.message}),{status:401,headers:{'Content-Type':'application/json'}});}
+  };
+  document.addEventListener('click',async event=>{
+    const link=event.target.closest('a[href]');if(!link)return;
+    const url=new URL(link.href,location.href);if(url.origin!==location.origin||!url.pathname.startsWith('/api/'))return;
+    event.preventDefault();
+    try{
+      const response=await window.fetch(url.href);if(!response.ok){const data=await response.json();throw Error(data.erro||'Arquivo indisponível.');}
+      const object=URL.createObjectURL(await response.blob()),download=document.createElement('a');
+      download.href=object;download.download=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||'OLV_RHCS_arquivo';
+      document.body.appendChild(download);download.click();download.remove();setTimeout(()=>URL.revokeObjectURL(object),60000);
+    }catch(error){alert(error.message);}
+  },true);
+})();

@@ -1,6 +1,37 @@
 import { createHandler } from '../../../olv-fiscal/handler.mjs';
-
-// This function validates Microsoft identity and current Portal permissions through portal-api.
-// The only business store is the OLV FISCAL/Homologacao folder in the corporate OneDrive.
-// No production fiscal adapter, Access/ODBC, certificate, SEFAZ endpoint or migration is enabled.
-Deno.serve(createHandler());
+import { createWindowsHandler } from '../../../olv-fiscal/windows-handler.mjs';
+import { RhcsRepository } from '../../../olv-fiscal/rhcs-repository.mjs';
+import { createExtensions } from '../../../olv-fiscal/rhcs-extensions.mjs';
+import { createDraftPDF,createSefazStatus } from '../../../olv-fiscal/rhcs-output.mjs';
+import { AppError,VERSION } from '../../../olv-fiscal/domain.mjs';
+import { XMLParser } from 'npm:fast-xml-parser@5.12.1';
+import forge from 'npm:node-forge@1.4.4';
+import * as PDFLib from 'npm:pdf-lib@1.17.1';
+import ExcelJS from 'npm:exceljs@4.4.0';
+const parser=new XMLParser({ignoreAttributes:false,removeNSPrefix:true,parseTagValue:false,parseAttributeValue:false,processEntities:false});
+const parseXML=(xml:string)=>parser.parse(xml);
+const url=Deno.env.get('SUPABASE_URL')!,key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const contextProvider=async(token:string)=>{
+  const response=await fetch(url+'/functions/v1/portal-api/context',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw new AppError(response.status===401?401:403,'PORTAL_ACCESS','Entre novamente no Portal Livion ou verifique sua permissão no OLV Fiscal.');
+  return response.json();
+};
+const readWorkbook=async(bytes:Uint8Array)=>{
+  const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(bytes);
+  let best:unknown[][]=[],score=-1;
+  for(const sheet of workbook.worksheets){
+    if(sheet.rowCount>25000||sheet.columnCount>150)throw new AppError(400,'WORKBOOK_LIMIT','Planilha acima do limite de 25.000 linhas e 150 colunas.');
+    const rows:unknown[][]=[];sheet.eachRow({includeEmpty:true},row=>rows.push(Array.from({length:sheet.columnCount},(_,i)=>{const cell=row.getCell(i+1);return typeof cell.value==='number'?cell.value:cell.text;})));
+    const current=Math.max(0,...rows.slice(0,40).map(row=>row.filter(v=>/^(nf|nfe|nf de origem|nota fiscal|part number|pn|quantidade|qtde|qtd)$/i.test(String(v).trim())).length));
+    if(current>score){score=current;best=rows;}
+  }return best;
+};
+const extensions=createExtensions({parseXML,forge,readWorkbook,testSefaz:createSefazStatus({parseXML,createClient:(options:unknown)=>Deno.createHttpClient(options as Deno.CreateHttpClientOptions)})});
+const windows=createWindowsHandler({contextProvider,repositoryFactory:()=>new RhcsRepository(url,key),pdfGenerator:createDraftPDF(PDFLib),...extensions});
+const legacy=createHandler({contextProvider});
+Deno.serve(req=>{
+  const path=new URL(req.url).pathname;
+  if(path.includes('/windows/'))return windows(req);
+  if(path.endsWith('/health')&&req.method==='GET')return Response.json({ok:true,name:'OLV Fiscal RHCS',version:VERSION,environment:'homologacao',storage:'private-supabase',historyImported:true,emissionEnabled:false},{headers:{'Cache-Control':'no-store'}});
+  return legacy(req);
+});

@@ -1,38 +1,116 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#10438e">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://kvfjjtkwxxbvzlicwnrz.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
-  <title>OLV Fiscal · Homologação</title>
-  <link rel="icon" href="./assets/favicon-32.png"><link rel="stylesheet" href="./app.css?v=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://kvfjjtkwxxbvzlicwnrz.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OLV Fiscal RHCS · Homologação</title>
+<meta name="theme-color" content="#10438E">
+<link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+<link rel="stylesheet" href="./windows/desktop.css?v=0.2.0-hml">
+<link rel="stylesheet" href="./portal.css?v=0.2.0-hml">
 </head>
-<body>
-  <div class="layout">
-    <aside class="sidebar">
-      <img class="brand" src="./assets/logo-horizontal.png" alt="OLV Fiscal">
-      <span class="stage">HOMOLOGAÇÃO</span>
-      <nav aria-label="OLV Fiscal">
-        <button data-page="dashboard" class="active">Visão geral</button>
-        <button data-page="drafts">Rascunhos de notas</button>
-        <button data-page="catalogs">Cadastros</button>
-        <button data-page="history">Histórico de alterações</button>
-        <button data-page="settings">Configuração</button>
-      </nav>
-      <div class="sidebar-foot"><span>OLV web · v0.1.0</span><small>Ambiente de testes</small></div>
-    </aside>
-    <main>
-      <header class="topbar">
-        <div><p class="eyebrow">GESTÃO FISCAL</p><h1 id="page-title">Visão geral</h1></div>
-        <div class="account"><label for="company">Empresa</label><select id="company" disabled><option>Carregando acesso…</option></select><span id="user-name"></span></div>
-      </header>
-      <div class="test-notice"><span class="notice-dot"></span><div><strong>Você está no ambiente de testes.</strong> Os rascunhos ficam separados do OLV Windows. A emissão de notas está bloqueada.</div></div>
-      <div id="message" role="status" aria-live="polite" hidden></div>
-      <section id="gate" class="card gate"><h2>Preparando seu acesso</h2><p>Verificando a sessão do Portal Livion.</p></section>
-      <section id="content" hidden></section>
-      <footer><span id="storage-status">OneDrive corporativo</span><button id="reload" class="text-button" hidden>Atualizar dados</button></footer>
-    </main>
+<body><div class="validation-banner">OLV Fiscal RHCS · HOMOLOGAÇÃO · Alterações de teste isoladas do Windows.</div>
+<div class="login-fundo" id="telaLogin" style="display:none">
+  <div class="login-caixa"><h1>OLV Fiscal RHCS</h1><p>Entre com sua conta Microsoft pelo Portal Livion.</p><p><a class="btn" href="../?app=olv-fiscal" target="_top">Abrir pelo Portal</a></p><div id="loginErro" class="login-erro"></div></div></div>
+<div class="app" id="appPrincipal" style="display:none">
+  <nav class="sidebar">
+    <div class="logo"><img class="logo-horizontal" src="./assets/logo-horizontal.png" alt="OLV Fiscal"><img class="logo-simbolo" src="./assets/simbolo-olv.png" alt="OLV Fiscal"></div>
+    <div class="versao-sidebar txt" id="appVersaoSidebar">Versão —</div>
+    <div class="empresa-box">
+      <select id="selEmpresa" onchange="trocarEmpresa()"></select>
+    </div>
+    <div class="menu">
+      <a data-pagina="dashboard" class="ativo">🏠 <span class="txt">Dashboard</span></a>
+
+      <button type="button" class="menu-secao-titulo" data-secao="notas" aria-expanded="false">
+        <span class="menu-secao-nome"><span class="menu-secao-icone">📄</span><span class="txt">Notas fiscais</span></span>
+        <span class="menu-seta">▾</span>
+      </button>
+      <div class="menu-secao-conteudo" data-secao-conteudo="notas" hidden>
+        <a data-pagina="vendas">🛒 <span class="txt">Emitir venda</span></a><a data-pagina="servicos">🧾 <span class="txt">Notas de serviço</span></a>
+        <a data-pagina="importar">📄 <span class="txt">Importar XML</span></a>
+        <a data-pagina="devolucao">🔁 <span class="txt">Emitir devolução</span></a>
+        <a data-pagina="rascunhos">&#128221; <span class="txt">Rascunhos</span></a>
+        <a data-pagina="entradas">📥 <span class="txt">Notas de entrada</span></a>
+        <a data-pagina="emitidas">📤 <span class="txt">Notas emitidas</span></a>
+        <a data-pagina="historicoerp">📚 <span class="txt">Histórico ERP</span></a>
+      </div>
+
+      <button type="button" class="menu-secao-titulo" data-secao="cadastros" aria-expanded="false">
+        <span class="menu-secao-nome"><span class="menu-secao-icone">📇</span><span class="txt">Cadastros</span></span>
+        <span class="menu-seta">▾</span>
+      </button>
+      <div class="menu-secao-conteudo" data-secao-conteudo="cadastros" hidden>
+        <a data-pagina="cadastros">📇 <span class="txt">Todos os cadastros</span></a>
+        <a data-pagina="cad-clientes">👥 <span class="txt">Clientes</span></a>
+        <a data-pagina="cad-fornecedores">🏢 <span class="txt">Fornecedores</span></a>
+        <a data-pagina="cad-transportadoras">🚚 <span class="txt">Transportadoras</span></a>
+        <a data-pagina="cad-categorias">🏷 <span class="txt">Categorias</span></a>
+        <a data-pagina="cad-grupos">🔗 <span class="txt">Grupos empresariais</span></a>
+      </div>
+
+      <button type="button" class="menu-secao-titulo" data-secao="fiscal" aria-expanded="false">
+        <span class="menu-secao-nome"><span class="menu-secao-icone">⚖️</span><span class="txt">Fiscal</span></span>
+        <span class="menu-seta">▾</span>
+      </button>
+      <div class="menu-secao-conteudo" data-secao-conteudo="fiscal" hidden>
+        <a data-pagina="naturezas">⚖️ <span class="txt">Naturezas de operação</span></a>
+        <a data-pagina="regras">📋 <span class="txt">Regras tributárias</span></a>
+      </div>
+
+      <button type="button" class="menu-secao-titulo" data-secao="configuracao" aria-expanded="false">
+        <span class="menu-secao-nome"><span class="menu-secao-icone">⚙️</span><span class="txt">Configuração</span></span>
+        <span class="menu-seta">▾</span>
+      </button>
+      <div class="menu-secao-conteudo" data-secao-conteudo="configuracao" hidden>
+        <a data-pagina="empresa">🏢 <span class="txt">Empresa</span></a>
+        <a data-pagina="armazenamento">💾 <span class="txt">Armazenamento</span></a>
+        <a data-pagina="certificado">🔐 <span class="txt">Certificado digital</span></a>
+        <a data-pagina="usuarios">👤 <span class="txt">Usuários e permissões</span></a>
+        <a data-pagina="seguranca">🛡️ <span class="txt">Segurança</span></a>
+      </div>
+    </div>
+    <div class="usuario-box" id="usuarioMenuCaixa">
+      <button type="button" class="usuario-menu-botao" id="usuarioMenuBotao" onclick="alternarMenuUsuario()" aria-expanded="false">
+        <span class="nome txt" id="usuarioNome"></span>
+        <span class="usuario-menu-seta">▾</span>
+      </button>
+      <div class="usuario-menu-opcoes" id="usuarioMenuOpcoes" hidden>
+        <button type="button" onclick="irPara('seguranca');fecharMenuUsuario()">Alterar minha senha</button>
+        <button type="button" class="usuario-sair" onclick="sair()">Sair da conta</button>
+      </div>
+      <button onclick="voltarAoPortal()" id="btnEncerrarSic" type="button" style="display:none;background:#B91C1C;color:#fff;border:0;border-radius:6px;padding:8px 12px;font-weight:700;cursor:pointer">VOLTAR AO PORTAL</button>
+    </div>
+  </nav>
+
+  <main class="conteudo">
+    <div class="estado-emissao" id="estadoEmissao" role="status" aria-live="polite">Verificando configuração de emissão...</div>
+    <div class="sessao-aviso" id="avisoSessao"></div>
+    <div id="pagina"></div>
+    <footer class="app-footer"><span class="footer-marca"><img src="./assets/wordmark-olv-fiscal.png" alt="OLV Fiscal"></span><span class="marca-assinatura">Gestão e Emissão de NF-e · <b id="appVersao">Versão —</b></span></footer>
+  </main>
+</div>
+
+<div class="modal-fundo" id="modalFundo" onclick="if(event.target===this)fecharModal()">
+  <div class="modal">
+    <div class="modal-topo"><h3 id="modalTitulo">Detalhe da nota</h3><button class="fechar" onclick="fecharModal()">×</button></div>
+    <div class="modal-corpo" id="modalCorpo"></div>
+    <div class="acoes" id="modalAcoes"></div>
   </div>
-  <script type="module" src="./app.mjs?v=1"></script>
+</div>
+
+<script src="./portal-bridge.js?v=0.2.0-hml"></script><script src="./desktop-portal.js?v=0.2.0-hml"></script><script src="./portal-ui.js?v=0.2.0-hml"></script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+

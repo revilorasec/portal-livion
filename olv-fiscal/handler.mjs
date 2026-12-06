@@ -1,4 +1,4 @@
-import { AppError, APP_KEY, VERSION, COMPANIES, companyKey, allowed, requireAccess, applyMutation, blockEmission } from './domain.mjs';
+import { AppError, APP_KEY, APP_NAME, VERSION, COMPANIES, companyKey, allowed, requireAccess, applyMutation, blockEmission } from './domain.mjs';
 import { GraphRepository, ROOT } from './graph-repository.mjs';
 const PORTAL_API = 'https://kvfjjtkwxxbvzlicwnrz.supabase.co/functions/v1/portal-api/context';
 const ORIGINS = new Set(['https://portal.livionsolutions.com.br', 'https://revilorasec.github.io']);
@@ -20,7 +20,7 @@ export function createHandler({ fetcher = fetch, repositoryFactory = token => ne
       const url = new URL(req.url), marker = '/olv-fiscal-hml-api';
       const index = url.pathname.indexOf(marker);
       const path = index >= 0 ? url.pathname.slice(index + marker.length) || '/' : url.pathname;
-      if (req.method === 'GET' && path === '/health') return reply(200, { ok: true, version: VERSION,
+      if (req.method === 'GET' && path === '/health') return reply(200, { ok: true, name: APP_NAME, version: VERSION,
         environment: 'homologacao', emissionEnabled: false, migrationEnabled: false, storage: 'onedrive' });
       const authorization = req.headers.get('authorization') || '';
       if (!authorization.startsWith('Bearer ') || authorization.length > 9000)
@@ -29,7 +29,7 @@ export function createHandler({ fetcher = fetch, repositoryFactory = token => ne
       if (!ctx.authenticated || !ctx.apps?.includes(APP_KEY)) throw new AppError(403, 'FORBIDDEN', 'Seu usuário não tem acesso ao OLV Fiscal.');
       if (path === '/context' && req.method === 'GET') {
         const companies = Object.entries(COMPANIES).filter(([key]) => allowed(ctx, key)).map(([key, name]) => ({ key, name }));
-        return reply(200, { version: VERSION, environment: 'homologacao', user: ctx.user, companies,
+        return reply(200, { name: APP_NAME, version: VERSION, environment: 'homologacao', user: ctx.user, companies,
           capabilities: { emission: false, migration: false, onedrive: true },
           permissions: Object.fromEntries(companies.map(c => [c.key, Object.fromEntries(['visualizar', 'editar_rascunhos', 'revisar', 'cadastros', 'exportar'].map(a => [a, allowed(ctx, c.key, a)]))])),
           storagePath: ROOT });

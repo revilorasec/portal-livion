@@ -1,6 +1,8 @@
 export const APP_KEY = 'olv-fiscal';
-export const VERSION = '0.1.0-hml';
-export const COMPANIES = { LIVION: 'Livion Solutions', RHCS: 'RH Comércio' };
+export const APP_NAME = 'OLV Fiscal RHCS';
+export const VERSION = '0.2.0-hml';
+export const COMPANY = 'RHCS';
+export const COMPANIES = Object.freeze({ [COMPANY]: 'RH Comércio' });
 export const STATUSES = ['RASCUNHO', 'EM_REVISAO', 'PRONTO_PARA_TESTE', 'ARQUIVADO'];
 export class AppError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -9,10 +11,11 @@ const fail = (message) => { throw new AppError(400, 'VALIDATION', message); };
 export const text = (value, max = 200) => String(value ?? '').trim().slice(0, max);
 export function companyKey(value) {
   const key = text(value, 20).toUpperCase();
-  if (!Object.hasOwn(COMPANIES, key)) fail('Selecione Livion ou RH Comércio.');
+  if (!Object.hasOwn(COMPANIES, key)) fail('O OLV Fiscal RHCS atende exclusivamente à RH Comércio.');
   return key;
 }
 export function allowed(ctx, company, action = 'visualizar') {
+  if (!Object.hasOwn(COMPANIES, company)) return false;
   if (!ctx?.authenticated || !ctx.apps?.includes(APP_KEY)) return false;
   if (ctx.administrator) return true;
   if (ctx.userType !== 'INTERNO') return false;
@@ -77,6 +80,7 @@ export function emptyDatabase(company) {
     settings: { emissionEnabled: false, migrationCompleted: false, fileStorage: 'onedrive' } };
 }
 export function validateDatabase(db, company) {
+  companyKey(company);
   if (!db || db.schemaVersion !== 1 || db.environment !== 'homologacao' || db.company !== company ||
       !Number.isSafeInteger(db.revision) || db.revision < 0 || !Array.isArray(db.drafts) || !Array.isArray(db.audit) ||
       !db.catalogs || ['customers', 'products', 'carriers'].some(k => !Array.isArray(db.catalogs[k])) ||

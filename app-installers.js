@@ -1,6 +1,6 @@
 // Individual app identities shared by the Portal and installer.
 const APP_INSTALLERS={
-  'olv-fiscal':{name:'OLV Fiscal · Testes',short:'OLV Fiscal',manifest:'./manifest-olv-fiscal.webmanifest',key:'olv-fiscal',icon:'./olv-fiscal/assets/icone-app-192.png',touch:'./olv-fiscal/assets/icone-app-192.png'},
+  'olv-fiscal':{name:'OLV Fiscal RHCS',short:'OLV Fiscal RHCS',manifest:'./manifest-olv-fiscal.webmanifest',key:'olv-fiscal',icon:'./olv-fiscal/assets/icone-app-192.png',touch:'./olv-fiscal/assets/icone-app-192.png'},
   expedicao:{name:'Expedição e Romaneios',short:'Expedição Livion',manifest:'./manifest-expedicao.webmanifest',key:'expedicao',icon:'./assets/app-icons/expedicao-192.png',touch:'./assets/app-icons/expedicao-180.png'},
   'desempenho-funcionarios':{name:'Desempenho Técnico',short:'Desempenho Livion',manifest:'./manifest-desempenho-funcionarios.webmanifest',key:'desempenho-funcionarios',icon:'./assets/app-icons/desempenho-funcionarios-192.png',touch:'./assets/app-icons/desempenho-funcionarios-180.png'},
   'horas-producao':{name:'Hora Extra',short:'Hora Extra',manifest:'./manifest-horas-producao.webmanifest?v=2',key:'horas-producao',icon:'./assets/icons/livion-192.png',touch:'./assets/icons/livion-180.png'},
