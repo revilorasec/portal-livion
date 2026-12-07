@@ -40,6 +40,7 @@ export function createFiscalWire({createClient,fetcher=fetch,parseXML,buildXML,n
  };
  const sendNFe=async(cert,doc)=>{const r=await soap(cert,doc.environment,'NFeAutorizacao4','nfeAutorizacaoLote','<enviNFe xmlns="'+NFE_NS+'" versao="4.00"><idLote>'+doc.number+'</idLote><indSinc>1</indSinc>'+stripDeclaration(doc.signed_xml)+'</enviNFe>');const normalized=normalizeNFe(doc,r,findXML(r.parsed,'retEnviNFe'));if(['204','539'].includes(normalized.code))return queryNFe(cert,doc);return normalized;};
  const json=raw=>{try{return JSON.parse(raw);}catch{fail('NFSE_RESPONSE','O serviço nacional não devolveu uma resposta JSON reconhecida.');}};
+ const errorDescription=raw=>{try{const data=json(raw),error=(data.erros||data.mensagens||[])[0];return String(error?.Codigo||error?.codigo||'')+' — '+String(error?.Descricao||error?.descricao||data.mensagem||'')+(error?.Complemento?' '+error.Complemento:'');}catch{return 'Resposta não reconhecida.';}};
  const normalizeNFSe=async(doc,response)=>{
   const data=json(response.raw),encoded=data.nfseXmlGZipB64||data.xmlGZipB64;
   if(response.ok&&encoded){const xml=await ungzipBase64(encoded),parsed=parse(xml),info=parsed.NFSe?.infNFSe,infDPS=info?.DPS?.infDPS;
@@ -54,12 +55,12 @@ export function createFiscalWire({createClient,fetcher=fetch,parseXML,buildXML,n
   return {status:response.status===400||response.status===422?'REJEITADO':'INCERTO',last_error:{code:String(errors[0]?.Codigo||errors[0]?.codigo||response.status),message:String(errors[0]?.Descricao||errors[0]?.descricao||data.mensagem||'Falha na emissão nacional'),details:errors.slice(0,20)},code:String(response.status),message:'DPS não autorizada'};
  };
  const queryNFSe=async(cert,doc)=>{const result=await request(cert,NFSE_BASE[doc.environment]+'/dps/'+doc.access_key);if(result.status===404)return {status:'INCERTO',last_error:{code:'DPS_NAO_LOCALIZADA',message:'A DPS ainda não foi localizada. Aguarde a confirmação antes de reenviar.'},code:'404'};
-  if(!result.ok)fail('NFSE_QUERY','Não foi possível consultar a DPS. HTTP '+result.status);const lookup=json(result.raw),key=lookup.chaveAcesso;if(!/^\d{50}$/.test(key||''))fail('NFSE_KEY','A consulta da DPS não retornou uma chave válida.');return normalizeNFSe(doc,await request(cert,NFSE_BASE[doc.environment]+'/nfse/'+key));};
+  if(!result.ok)fail('NFSE_QUERY','Não foi possível consultar a DPS. HTTP '+result.status+' · '+errorDescription(result.raw));const lookup=json(result.raw),key=lookup.chaveAcesso;if(!/^\d{50}$/.test(key||''))fail('NFSE_KEY','A consulta da DPS não retornou uma chave válida.');return normalizeNFSe(doc,await request(cert,NFSE_BASE[doc.environment]+'/nfse/'+key));};
  const sendNFSe=async(cert,doc)=>{const response=await request(cert,NFSE_BASE[doc.environment]+'/nfse',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({dpsXmlGZipB64:await gzipBase64(doc.signed_xml)})});if(response.status===409)return queryNFSe(cert,doc);return normalizeNFSe(doc,response);};
  const nfseParameters=async(cert,environment,municipality,service)=>{
   if(!/^[12]$/.test(String(environment))||!/^\d{7}$/.test(municipality)||service&&!/^\d{6}$/.test(service))throw new AppError(400,'NFSE_PARAMETERS','Parâmetros municipais inválidos.');
   const response=await request(cert,NFSE_BASE[environment]+'/parametros_municipais/'+municipality+'/'+(service||'convenio'));
-  if(!response.ok)fail('NFSE_PARAMETERS','A consulta de parâmetros municipais respondeu HTTP '+response.status);return json(response.raw);
+  if(!response.ok)fail('NFSE_PARAMETERS','A consulta de parâmetros municipais respondeu HTTP '+response.status+' · '+errorDescription(response.raw));return json(response.raw);
  };
  return {sendNFe,queryNFe,sendNFSe,queryNFSe,nfseParameters,soap};
 }

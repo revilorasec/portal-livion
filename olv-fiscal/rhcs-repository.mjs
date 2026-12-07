@@ -39,7 +39,7 @@ export class RhcsRepository {
   async fiscalActionGet(id){if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(400,'EVENT_ID','Evento inválido.');const [event]=await (await this.request('/rest/v1/olv_rhcs_fiscal_actions?id=eq.'+id+'&select=*')).json();if(!event)throw new AppError(404,'EVENT_NOT_FOUND','Evento não encontrado.');return event;}
   async fiscalActions(id){if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(400,'EVENT_ID','Documento inválido.');return (await this.request('/rest/v1/olv_rhcs_fiscal_actions?document_id=eq.'+id+'&select=*&order=created_at.desc')).json();}
   async fiscalList(){return (await this.request('/rest/v1/olv_rhcs_fiscal_documents?select=id,kind,environment,series,number,source_id,status,access_key,authorized_key,protocol,last_error,created_at,updated_at&order=created_at.desc&limit=500')).json();}
-  async fiscalProof(kind){if(!['NFE','NFSE'].includes(kind))throw new AppError(400,'FISCAL_KIND','Documento inválido.');return (await (await this.request('/rest/v1/olv_rhcs_fiscal_documents?kind=eq.'+kind+'&environment=eq.2&status=eq.AUTORIZADO&select=id&limit=1')).json())[0]||null;}
+  async fiscalProof(kind){if(!['NFE','NFSE'].includes(kind))throw new AppError(400,'FISCAL_KIND','Documento inválido.');return (await (await this.request('/rest/v1/olv_rhcs_fiscal_documents?kind=eq.'+kind+'&environment=eq.2&status=in.(AUTORIZADO,CANCELADO)&select=id&limit=1')).json())[0]||null;}
   async replay({requestId,actor,fingerprint}){
     const response=await this.request('/rest/v1/olv_rhcs_hml_audit?request_id=eq.'+encodeURIComponent(requestId)+'&select=actor,fingerprint,result');
     const [previous]=await response.json();if(!previous)return undefined;

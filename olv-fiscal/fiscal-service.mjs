@@ -36,7 +36,8 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
   if(environment===1&&kind==='NFE'&&series===parseInt(issuer.serienfe))fail('Use no portal uma série exclusiva, diferente da série em uso no Windows.');
   const cert=await credential(repo,issuer),now=new Date().toISOString();
   build(kind,{issuer,payload,number:1,series,environment,cnf:12345678,issuedAt:issuerDate(now)});
-  let doc=await repo.fiscalReserve({p_kind:kind,p_environment:environment,p_series:series,p_source_id:String(body.source_id),p_payload:{issuer,payload},p_payload_hash:await sha(JSON.stringify({issuer,payload})),p_actor:context.actor,p_start:start});
+  const packet={issuer,payload,...(kind==='NFSE'?{xmlVersion:'1.00'}:{})};
+  let doc=await repo.fiscalReserve({p_kind:kind,p_environment:environment,p_series:series,p_source_id:String(body.source_id),p_payload:packet,p_payload_hash:await sha(JSON.stringify(packet)),p_actor:context.actor,p_start:start});
   if(doc.status==='PREPARADO'){
    const built=build(kind,{issuer:doc.payload.issuer,payload:doc.payload.payload,number:doc.number,series:doc.series,environment:doc.environment,cnf:doc.cnf,issuedAt:issuerDate(doc.issued_at)});
    const signed=signFiscalXML(SignedXml,built.xml,cert,kind==='NFE'?'infNFe':'infDPS');
@@ -114,6 +115,8 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
    return emit(repo,{kind,source_id:source.id,environment:2},context);
   }
   if(path==='/api/fiscal/emitir')return emit(repo,body,context);
+  const rejectedRetry=path.match(/^\/api\/fiscal\/documentos\/([0-9a-f-]{36})\/revalidar$/i);
+  if(rejectedRetry){const doc=await repo.fiscalGet(rejectedRetry[1]);if(doc.status!=='REJEITADO')throw new AppError(409,'FISCAL_RETRY','A revalidação se aplica somente a documento rejeitado pelo Fisco.');if(doc.environment===1&&body.confirmar!==true)fail('Confirme a transmissão da nota real após a correção.');return emit(repo,{kind:doc.kind,source_id:doc.source_id,environment:doc.environment},context);}
   if(path==='/api/fiscal/validar'){const {kind,payload}=await getPayload(repo,body),issuer=(await repo.data('DADOSEMPRESA'))[0];build(kind,{issuer,payload,number:1,series:kind==='NFE'?889:100,environment:2,cnf:12345678,issuedAt:issuerDate(new Date().toISOString())});return {ok:true};}
   const consultation=path.match(/^\/api\/fiscal\/documentos\/([0-9a-f-]{36})\/consultar$/i);
   if(consultation){const doc=await repo.fiscalGet(consultation[1]);return fiscalSummary(await query(repo,doc,await credential(repo,doc.payload.issuer),context.actor));}

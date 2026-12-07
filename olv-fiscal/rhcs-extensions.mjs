@@ -53,7 +53,7 @@ export function createExtensions({parseXML,forge,readWorkbook,testSefaz,fiscal})
       if(!text(body.destinatario)||!text(body.descricao)||!Number.isFinite(Number(body.valor))||Number(body.valor)<=0)throw new AppError(400,'SERVICE','Preencha destinatário, descrição e valor do serviço.');
       return transaction(repo,['serviceDrafts','DADOSEMPRESA'],data=>{
         const previous=body.id?data.serviceDrafts.find(d=>d.id===body.id):null;if(body.id&&!previous)throw new AppError(404,'NOT_FOUND','Rascunho não encontrado.');
-        const record={id:previous?.id||crypto.randomUUID(),destinatario:text(body.destinatario).slice(0,200),documento:digits(body.documento),descricao:text(body.descricao).slice(0,4000),
+        const record={...(previous?.onlyHomologation?{onlyHomologation:true}:{}),id:previous?.id||crypto.randomUUID(),destinatario:text(body.destinatario).slice(0,200),documento:digits(body.documento),descricao:text(body.descricao).slice(0,4000),
           valor:Number(body.valor),codigoServico:text(body.codigoServico).slice(0,20),municipio:text(data.DADOSEMPRESA[0].codmun),environment:'homologacao',status:'RASCUNHO',updatedAt:context.now,actor:context.actor};
         for(const key of ['nbs','competencia','regimeApuracao','retencaoISS','aliquotaISS','percentualSimples','codmun','cep','endereco','numero','bairro','municipioPrestacao'])record[key]=text(body[key]??previous?.[key]).slice(0,255);
         if(previous)data.serviceDrafts[data.serviceDrafts.indexOf(previous)]=record;else data.serviceDrafts.push(record);return {ok:true,id:record.id};
