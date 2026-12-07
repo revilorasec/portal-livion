@@ -36,6 +36,7 @@ export function createWindowsHandler({contextProvider,repositoryFactory,pdfGener
           return new Response(await pdfGenerator(draft),{headers:{...headers,'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="RASCUNHO_SEM_VALOR_FISCAL.pdf"'}});
         }
         const extra=extendedRead?await extendedRead(repo,path,params,ctx):undefined;
+        if(extra instanceof Response)return new Response(extra.body,{status:extra.status,headers:{...headers,...Object.fromEntries(extra.headers),'X-Content-Type-Options':'nosniff'}});
         if(extra!==undefined)return reply(200,extra);
         const data=await readWindows(repo,path,params,ctx);if(data!==undefined)return reply(200,data);
       }else{

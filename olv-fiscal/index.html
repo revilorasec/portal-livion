@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="./windows/desktop.css?v=0.2.0-hml">
 <link rel="stylesheet" href="./portal.css?v=0.2.0-hml">
 </head>
-<body><div class="validation-banner">OLV Fiscal RHCS · HOMOLOGAÇÃO · Alterações de teste isoladas do Windows.</div>
+<body><div class="validation-banner">OLV Fiscal RHCS · Confira o ambiente na confirmação de cada emissão · Windows preservado.</div>
 <div class="login-fundo" id="telaLogin" style="display:none">
   <div class="login-caixa"><h1>OLV Fiscal RHCS</h1><p>Entre com sua conta Microsoft pelo Portal Livion.</p><p><a class="btn" href="../?app=olv-fiscal" target="_top">Abrir pelo Portal</a></p><div id="loginErro" class="login-erro"></div></div></div>
 <div class="app" id="appPrincipal" style="display:none">
@@ -30,6 +30,7 @@
         <span class="menu-seta">▾</span>
       </button>
       <div class="menu-secao-conteudo" data-secao-conteudo="notas" hidden>
+        <a data-pagina="fiscal-emissao">📡 <span class="txt">Emissão fiscal</span></a>
         <a data-pagina="vendas">🛒 <span class="txt">Emitir venda</span></a><a data-pagina="servicos">🧾 <span class="txt">Notas de serviço</span></a>
         <a data-pagina="importar">📄 <span class="txt">Importar XML</span></a>
         <a data-pagina="devolucao">🔁 <span class="txt">Emitir devolução</span></a>
@@ -102,9 +103,10 @@
   </div>
 </div>
 
-<script src="./portal-bridge.js?v=0.2.0-hml"></script><script src="./desktop-portal.js?v=0.2.0-hml"></script><script src="./portal-ui.js?v=1943-20261207"></script>
+<script src="./portal-bridge.js?v=0.3.0"></script><script src="./desktop-portal.js?v=0.3.0"></script><script src="./portal-ui.js?v=0.3.0"></script><script src="./fiscal-ui.js?v=0.3.0"></script>
 </body>
 </html>
+
 
 
 

@@ -11,7 +11,7 @@ export class RhcsRepository {
       apikey:this.key,'Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(60000)});
     if(!response.ok){
       const error=await response.json().catch(()=>({}));
-      if(/REVISION_CONFLICT|REQUEST_CONFLICT/.test(error.message||''))throw new AppError(409,'REVISION_CONFLICT','Outra pessoa atualizou estes dados. Recarregue antes de salvar.');
+      if(/REVISION_CONFLICT|REQUEST_CONFLICT|FISCAL_LOCKED/.test(error.message||''))throw new AppError(409,'REVISION_CONFLICT','A operação foi atualizada ou já está em processamento. Consulte a situação antes de reenviar.');
       throw new AppError(503,'RHCS_STORAGE','O armazenamento do OLV Fiscal RHCS não respondeu.');
     }
     return response;
@@ -29,6 +29,11 @@ export class RhcsRepository {
     this.pending.set(key,promise);try{return await promise;}finally{this.pending.delete(key);}
   }
   async data(key){return (await this.get(key)).data;}
+  async fiscalReserve(body){return (await this.request('/rest/v1/rpc/olv_rhcs_fiscal_reserve',{method:'POST',body:JSON.stringify(body)})).json();}
+  async fiscalUpdate(doc,patch,actor){return (await this.request('/rest/v1/rpc/olv_rhcs_fiscal_update',{method:'POST',body:JSON.stringify({p_id:doc.id,p_version:doc.version,p_patch:patch,p_actor:actor})})).json();}
+  async fiscalGet(id){if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(400,'FISCAL_ID','Documento inválido.');const [doc]=await (await this.request('/rest/v1/olv_rhcs_fiscal_documents?id=eq.'+id+'&select=*')).json();if(!doc)throw new AppError(404,'FISCAL_NOT_FOUND','Documento fiscal não encontrado.');return doc;}
+  async fiscalList(){return (await this.request('/rest/v1/olv_rhcs_fiscal_documents?select=id,kind,environment,series,number,source_id,status,access_key,authorized_key,protocol,last_error,created_at,updated_at&order=created_at.desc&limit=500')).json();}
+  async fiscalProof(kind){if(!['NFE','NFSE'].includes(kind))throw new AppError(400,'FISCAL_KIND','Documento inválido.');return (await (await this.request('/rest/v1/olv_rhcs_fiscal_documents?kind=eq.'+kind+'&environment=eq.2&status=eq.AUTORIZADO&select=id&limit=1')).json())[0]||null;}
   async replay({requestId,actor,fingerprint}){
     const response=await this.request('/rest/v1/olv_rhcs_hml_audit?request_id=eq.'+encodeURIComponent(requestId)+'&select=actor,fingerprint,result');
     const [previous]=await response.json();if(!previous)return undefined;
@@ -51,4 +56,11 @@ export class RhcsRepository {
     if(!/^test\/[0-9a-f-]+\.(xml|pdf|json)$/.test(objectKey))throw new AppError(400,'INVALID_DOCUMENT','Documento inválido.');
     return this.request('/storage/v1/object/'+RHCS_BUCKET+'/'+objectKey,{method:'POST',headers:{'Content-Type':contentType,'x-upsert':'false'},body:bytes});
   }
+  async putHistoryFile(key,bytes,type){
+    if(!/^history\/[0-9a-f]{64}\.(xml|pdf)$/.test(key))throw new AppError(400,'DOCUMENT','Documento inválido.');
+    const response=await this.fetcher(this.url+'/storage/v1/object/'+RHCS_BUCKET+'/'+key,{method:'POST',headers:{Authorization:'Bearer '+this.key,apikey:this.key,'Content-Type':type,'x-upsert':'false'},body:bytes,signal:AbortSignal.timeout(60000)});
+    if(response.ok)return;const detail=await response.json().catch(()=>({}));if(response.status===409||String(detail.statusCode)==='409'||/already exists|duplicate/i.test(detail.message||detail.error||''))return;
+    throw new AppError(503,'STORAGE','Não foi possível copiar um documento do histórico.');
+  }
 }
+

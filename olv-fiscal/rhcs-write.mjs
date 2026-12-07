@@ -33,7 +33,7 @@ export function normalizeDraft(input){
   const references=Array.isArray(input.referencias)?input.referencias:text(input.referencias).split(/[\s,;]+/).filter(Boolean);
   if(references.some(key=>!/^\d{44}$/.test(key)))fail('As chaves das notas referenciadas devem ter 44 dígitos.');
   return {type:input.type==='VENDA'?'VENDA':'DEVOLUCAO',dest:Object.fromEntries(Object.entries(input.dest).map(([k,v])=>[k,clean(v)])),itens:items,natureza:clean(input.natureza),cfop:clean(input.cfop,4),
-    transp:input.transp||{},volumes:input.volumes||{},infcpl:clean(input.infcpl||input.obs,5000),referencias:[...new Set(references)]};
+    transp:input.transp||{},volumes:input.volumes||{},infcpl:clean(input.infcpl||input.obs,5000),referencias:[...new Set(references)],...(input.fiscal?{fiscal:structuredClone(input.fiscal)}:{})};
 }
 export async function writeWindows(repo,path,method,body,context){
   if(['/api/cadastros/sugestoes/confirmar','/api/cadastros/sugestoes/ignorar'].includes(path)){

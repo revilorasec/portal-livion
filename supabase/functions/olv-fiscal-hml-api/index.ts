@@ -4,7 +4,14 @@ import { RhcsRepository } from '../../../olv-fiscal/rhcs-repository.mjs';
 import { createExtensions } from '../../../olv-fiscal/rhcs-extensions.mjs';
 import { createDraftPDF,createSefazStatus } from '../../../olv-fiscal/rhcs-output.mjs';
 import { AppError,VERSION } from '../../../olv-fiscal/domain.mjs';
-import { XMLParser } from 'npm:fast-xml-parser@5.12.1';
+import { XMLParser,XMLBuilder } from 'npm:fast-xml-parser@5.12.1';
+import {SignedXml} from 'npm:xml-crypto@6.4.0';
+import bwip from 'npm:bwip-js@4.11.4';
+import JSZip from 'npm:jszip@3.10.1';
+import {createDocumentMigration} from '../../../olv-fiscal/fiscal-migration.mjs';
+import {createFiscalWire} from '../../../olv-fiscal/fiscal-wire.mjs';
+import {createFiscalService} from '../../../olv-fiscal/fiscal-service.mjs';
+import {createFiscalPDF} from '../../../olv-fiscal/fiscal-pdf.mjs';
 import forge from 'npm:node-forge@1.4.4';
 import * as PDFLib from 'npm:pdf-lib@1.17.1';
 import ExcelJS from 'npm:exceljs@4.4.0';
@@ -26,7 +33,10 @@ const readWorkbook=async(bytes:Uint8Array)=>{
     if(current>score){score=current;best=rows;}
   }return best;
 };
-const extensions=createExtensions({parseXML,forge,readWorkbook,testSefaz:createSefazStatus({parseXML,createClient:(options:unknown)=>Deno.createHttpClient(options as Deno.CreateHttpClientOptions)})});
+const createClient=(options:unknown)=>Deno.createHttpClient(options as Deno.CreateHttpClientOptions);
+const buildXML=(value:unknown)=>new XMLBuilder({ignoreAttributes:false,format:false,suppressEmptyNode:false}).build(value);
+const fiscal=createFiscalService({SignedXml,wire:createFiscalWire({createClient,parseXML,buildXML}),pdfGenerator:createFiscalPDF(PDFLib,bwip,parseXML),migrateDocuments:createDocumentMigration({readZip:(bytes:Uint8Array)=>JSZip.loadAsync(bytes)})});
+const extensions=createExtensions({parseXML,forge,readWorkbook,fiscal,testSefaz:createSefazStatus({parseXML,createClient})});
 const windows=createWindowsHandler({contextProvider,repositoryFactory:()=>new RhcsRepository(url,key),pdfGenerator:createDraftPDF(PDFLib),...extensions});
 const legacy=createHandler({contextProvider});
 Deno.serve(req=>{
@@ -35,3 +45,4 @@ Deno.serve(req=>{
   if(path.endsWith('/health')&&req.method==='GET')return Response.json({ok:true,name:'OLV Fiscal RHCS',version:VERSION,environment:'homologacao',storage:'private-supabase',historyImported:true,emissionEnabled:false},{headers:{'Cache-Control':'no-store'}});
   return legacy(req);
 });
+

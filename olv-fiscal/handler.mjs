@@ -79,3 +79,4 @@ export function createHandler({ fetcher = fetch, repositoryFactory = token => ne
     }
   };
 }
+

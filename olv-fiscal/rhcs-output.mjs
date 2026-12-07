@@ -51,3 +51,4 @@ export function createSefazStatus({parseXML,createClient,fetcher=fetch}){
     finally{client.close();}
   };
 }
+

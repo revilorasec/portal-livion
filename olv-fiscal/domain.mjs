@@ -1,6 +1,6 @@
 export const APP_KEY = 'olv-fiscal';
 export const APP_NAME = 'OLV Fiscal RHCS';
-export const VERSION = '0.2.0-hml';
+export const VERSION = '0.3.0';
 export const COMPANY = 'RHCS';
 export const COMPANIES = Object.freeze({ [COMPANY]: 'RH Comércio' });
 export const STATUSES = ['RASCUNHO', 'EM_REVISAO', 'PRONTO_PARA_TESTE', 'ARQUIVADO'];
@@ -137,3 +137,4 @@ export function applyMutation(database, command, actor, now, id) {
 export function blockEmission() {
   throw new AppError(423, 'EMISSION_DISABLED', 'Emissão, assinatura, cancelamento fiscal e migração estão bloqueados nesta homologação.');
 }
+

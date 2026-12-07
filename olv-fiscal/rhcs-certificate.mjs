@@ -46,3 +46,4 @@ export async function certificateValue(repo){
   const value=await response.json();if(!value)throw new AppError(423,'A1_REQUIRED','Cadastre o A1 da RH Comércio na tela Certificado digital para testar a conexão de homologação.');
   if(Date.parse(value.metadata?.expiresAt)<=Date.now())throw new AppError(423,'A1_EXPIRED','O certificado web está vencido. Cadastre um A1 válido.');return value;
 }
+

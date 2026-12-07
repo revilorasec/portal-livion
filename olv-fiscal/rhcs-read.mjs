@@ -11,7 +11,7 @@ export async function returnBalance(repo,row){
     const returned=returns.filter(r=>Number(r.id_prodnfe)===Number(p.id_prodnfe)&&text(r.numnfe_entrada)===text(row.numnfe)).reduce((sum,r)=>sum+amount(types,'SICNOVO_DEVITENS','qtde',r.qtde),0);
     const calculated=Math.max(0,original-returned),manual=adjustments.filter(a=>a.tipo==='SALDO_ITEM'&&Number(a.id_prodnfe)===Number(p.id_prodnfe)).at(-1);
     const effective=marked?0:manual?Number(manual.saldo_efetivo):calculated;
-    const reserved=webDrafts.filter(d=>!['ARQUIVADO','EXCLUIDO'].includes(d.status)&&(!d.expiresAt||Date.parse(d.expiresAt)>Date.now())).flatMap(d=>d.itens||[])
+    const reserved=webDrafts.filter(d=>['RASCUNHO','TEMPORARIO'].includes(d.status)&&(!d.expiresAt||Date.parse(d.expiresAt)>Date.now())).flatMap(d=>d.itens||[])
       .filter(i=>Number(i.id_origem)===Number(p.id_prodnfe)).reduce((sum,i)=>sum+Number(i.quantidade||0),0);
     return {id:p.id_prodnfe,codigo:p.p0,descricao:p.p1,unidade:p.p4,ncm:p.ncm,cfop:p.cfop,
       vlr_unit:amount(types,'PRODUTOSNFEENTRADA','p6',p.p6),original,devolvida:returned,saldo_calculado:calculated,
@@ -25,11 +25,11 @@ export async function documentInfo(repo,kind,key,event=null){
   if(!['xml','pdf'].includes(kind)||!/^\d{44}$/.test(key))throw new AppError(400,'DOCUMENT','Documento inválido.');
   const files=await repo.data('documentIndex');
   const matches=files.filter(file=>file.path.toLowerCase().endsWith('.'+kind)&&file.path.includes(key));
-  const selected=event?matches.find(file=>/cce|evento/i.test(file.path)&&file.path.includes(String(event))):matches.find(file=>!/cce|canc|evento/i.test(file.path.split('/').at(-1)));
+  const selected=event?matches.find(file=>/cce|evento/i.test(file.path)&&file.path.includes(String(event))):(kind==='xml'?matches.find(file=>/-procnfe\.xml$/i.test(file.path)):null)||matches.find(file=>!/cce|canc|evento/i.test(file.path.split('/').at(-1)));
   return selected||(!event&&kind==='pdf'?matches.find(file=>/cancelada/i.test(file.path)):null)||null;
 }
 export async function noteDetail(repo,kind,id){
-  const own=kind==='saida'?(await repo.data('webDrafts')).find(d=>d.id===id):null;
+  const own=kind==='saida'?(await repo.data('webDrafts')).find(d=>d.id===id&&['RASCUNHO','TEMPORARIO'].includes(d.status)):null;
   if(own)return {id,numero:own.label,serie:'TESTE',data_emissao:dateBR(own.updatedAt),status:'rascunho',chave:'',protocolo:'',
     natureza:own.natureza,cfop:own.cfop,valor_total:own.itens.reduce((s,i)=>s+i.quantidade*i.vlr_unit,0),cliente:{nome:own.dest.nome,cnpj:own.dest.cnpj,...own.dest},
     transportadora:own.transp||{},itens:own.itens,obs:own.infcpl,cartas_correcao:[],tem_pdf:false,tem_xml:false};
@@ -49,7 +49,7 @@ export async function readWindows(repo,path,params,ctx){
   const get=key=>params.get(key)||'';
   if(path==='/api/sessao')return {logado:true,admin:ctx.administrator,usuario:ctx.user.email,nome:ctx.user.name,
     versao:VERSION,empresas:[{id:'rhcs',nome:'RH Comércio'}],empresa_atual:'rhcs',permissoes:{emitir:allowed(ctx,'RHCS','editar_rascunhos'),cadastros:allowed(ctx,'RHCS','cadastros'),cancelar_nfe:false},coordenacao:{tipo_cliente:'web'}};
-  if(path==='/api/emissao/estado')return {nivel:'aviso',texto:'Teste RHCS: consultas, cadastros e rascunhos disponíveis. Transmissão de NF-e e NFS-e ainda não liberada. Alterações isoladas do Windows.'};
+  if(path==='/api/emissao/estado'){const settings=(await repo.data('settings')).fiscal;return {nivel:'aviso',texto:settings?.productionEnabled?'Emissão web RHCS: confira o ambiente antes de confirmar. Produção disponível para os tipos aprovados em homologação.':'Homologação fiscal disponível, sem valor fiscal. Configure a produção após os testes, no menu Emissão fiscal.'};}
   if(path==='/api/empresa-config')return companyConfig((await repo.data('DADOSEMPRESA'))[0]);
   if(path==='/api/devolucao/proxima'){
     const config=companyConfig((await repo.data('DADOSEMPRESA'))[0]);

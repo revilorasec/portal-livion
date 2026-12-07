@@ -3,9 +3,10 @@ import { catalogView, digits, text } from './rhcs-model.mjs';
 import { certificateMetadata, parseA1 } from './rhcs-certificate.mjs';
 import { transaction } from './rhcs-write.mjs';
 import { createRomaneioExtension } from './rhcs-romaneio.mjs';
-export function createExtensions({parseXML,forge,readWorkbook,testSefaz}){
+export function createExtensions({parseXML,forge,readWorkbook,testSefaz,fiscal}){
   const romaneio=createRomaneioExtension({readWorkbook});
   const extendedRead=async(repo,path,params,ctx)=>{
+    if(fiscal&&path.startsWith('/api/fiscal/'))return fiscal.read(repo,path,params,ctx);
     if(path==='/api/certificados'){
       if(!ctx.administrator)throw new AppError(403,'FORBIDDEN','Somente o administrador pode consultar o certificado web.');
       const cert=await certificateMetadata(repo);return cert?[{...cert,ativo:true,associado_empresa:true,dias_restantes:Math.floor((Date.parse(cert.expiresAt)-Date.now())/86400000)}]:[];
@@ -32,6 +33,7 @@ export function createExtensions({parseXML,forge,readWorkbook,testSefaz}){
     return undefined;
   };
   const extendedWrite=async(repo,path,req,bytes,context)=>{
+    if(fiscal&&path.startsWith('/api/fiscal/'))return fiscal.write(repo,path,req,bytes,context);
     if(path.startsWith('/api/romaneio/'))return romaneio(repo,path,req,bytes,context);
     if(path==='/api/certificados/importar'){
       if(!context.ctx.administrator)throw new AppError(403,'FORBIDDEN','Somente o administrador pode cadastrar o A1 web.');
@@ -53,6 +55,7 @@ export function createExtensions({parseXML,forge,readWorkbook,testSefaz}){
         const previous=body.id?data.serviceDrafts.find(d=>d.id===body.id):null;if(body.id&&!previous)throw new AppError(404,'NOT_FOUND','Rascunho não encontrado.');
         const record={id:previous?.id||crypto.randomUUID(),destinatario:text(body.destinatario).slice(0,200),documento:digits(body.documento),descricao:text(body.descricao).slice(0,4000),
           valor:Number(body.valor),codigoServico:text(body.codigoServico).slice(0,20),municipio:text(data.DADOSEMPRESA[0].codmun),environment:'homologacao',status:'RASCUNHO',updatedAt:context.now,actor:context.actor};
+        for(const key of ['nbs','competencia','regimeApuracao','retencaoISS','aliquotaISS','percentualSimples','codmun','cep','endereco','numero','bairro','municipioPrestacao'])record[key]=text(body[key]??previous?.[key]).slice(0,255);
         if(previous)data.serviceDrafts[data.serviceDrafts.indexOf(previous)]=record;else data.serviceDrafts.push(record);return {ok:true,id:record.id};
       },context);
     }
@@ -107,3 +110,4 @@ export function createExtensions({parseXML,forge,readWorkbook,testSefaz}){
   return {extendedRead,extendedWrite};
 }
 const fileName=key=>'xml-entrada/'+key+'-nfe.xml';
+
