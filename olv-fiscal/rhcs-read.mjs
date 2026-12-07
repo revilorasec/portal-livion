@@ -43,7 +43,7 @@ export async function noteDetail(repo,kind,id){
     transportadora:{nome:row.trnome,endereco:row.tr0,cidade:row.tr1,frete:row.tr4},
     itens:items.filter(i=>text(i.numnfe)===text(row.numnfe)).map(i=>({codigo:i.p0,descricao:i.p1,unidade:i.p4,quantidade:amount(types,itemsTable,'p5',i.p5),
       vlr_unit:amount(types,itemsTable,'p6',i.p6),vlr_total:amount(types,itemsTable,'p7',i.p7),cfop:i.cfop,ncm:i.ncm})),
-    tem_pdf:!!pdf,tem_xml:!!xml,cartas_correcao:[],cancelamento:null,devolucao_saldo:balance,pode_ajustar_saldo_devolucao:true};
+    tem_pdf:!!pdf||!!row.doc_web_id,tem_xml:!!xml||!!row.doc_web_id,cartas_correcao:[],cancelamento:null,devolucao_saldo:balance,pode_ajustar_saldo_devolucao:true};
 }
 export async function readWindows(repo,path,params,ctx){
   const get=key=>params.get(key)||'';

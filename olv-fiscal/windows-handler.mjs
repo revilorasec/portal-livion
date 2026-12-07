@@ -6,7 +6,7 @@ const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA
 export function createWindowsHandler({contextProvider,repositoryFactory,pdfGenerator,extendedRead,extendedWrite,now=()=>new Date().toISOString()}){
   return async req=>{
     const origin=req.headers.get('origin'),headers={'Cache-Control':'no-store',Vary:'Origin','Content-Type':'application/json',
-      'Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'authorization,content-type,x-olv-request-id'};
+      'Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'authorization,content-type,x-olv-request-id','Access-Control-Expose-Headers':'Content-Disposition'};
     if(ORIGINS.has(origin))headers['Access-Control-Allow-Origin']=origin;
     const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers});
     try{
@@ -25,7 +25,7 @@ export function createWindowsHandler({contextProvider,repositoryFactory,pdfGener
       const repo=repositoryFactory();
       if(req.method==='GET'){
         const download=path.match(/^\/api\/(?:arquivo|arquivo-autorizado|historico-erp\/arquivo)\/(xml|pdf)\/(\d{44})$/);
-        if(download){const info=await documentInfo(repo,download[1],download[2]);if(!info)throw new AppError(404,'DOCUMENT','Arquivo não encontrado no histórico copiado.');
+        if(download){const info=await documentInfo(repo,download[1],download[2]);if(!info){const doc=await repo.fiscalByKey?.(download[2]);if(doc&&extendedRead){const file=await extendedRead(repo,'/api/fiscal/documentos/'+doc.id+'/'+download[1],params,ctx);if(file instanceof Response)return new Response(file.body,{status:file.status,headers:{...headers,...Object.fromEntries(file.headers)}});}throw new AppError(404,'DOCUMENT','Arquivo não encontrado no histórico copiado.');}
           const file=await repo.file(info.objectKey);return new Response(file.body,{headers:{...headers,'Content-Type':download[1]==='pdf'?'application/pdf':'application/xml',
             'Content-Disposition':`attachment; filename="NFE_${download[2]}.${download[1]}"`,'X-Content-Type-Options':'nosniff'}});
         }
@@ -41,7 +41,7 @@ export function createWindowsHandler({contextProvider,repositoryFactory,pdfGener
         const data=await readWindows(repo,path,params,ctx);if(data!==undefined)return reply(200,data);
       }else{
         if(path==='/api/sessao/heartbeat')return reply(200,{pode_editar:true,coordenador_disponivel:true,tipo_cliente:'web'});
-        const action=/\/cadastros|\/clientes|\/transportadoras|\/fornecedores|\/naturezas|preferencias-transportadoras/.test(path)?'cadastros':'editar_rascunhos';
+        const action=path.startsWith('/api/fiscal/')?'visualizar':/\/cadastros|\/clientes|\/transportadoras|\/fornecedores|\/naturezas|preferencias-transportadoras/.test(path)?'cadastros':'editar_rascunhos';
         requireAccess(ctx,'RHCS',action);
         if(path==='/api/empresa-config'&&!ctx.administrator)throw new AppError(403,'FORBIDDEN','Somente o administrador pode configurar a empresa.');
         const requestId=req.headers.get('x-olv-request-id');

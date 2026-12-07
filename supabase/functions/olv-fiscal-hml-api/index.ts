@@ -12,6 +12,9 @@ import {createDocumentMigration} from '../../../olv-fiscal/fiscal-migration.mjs'
 import {createFiscalWire} from '../../../olv-fiscal/fiscal-wire.mjs';
 import {createFiscalService} from '../../../olv-fiscal/fiscal-service.mjs';
 import {createFiscalPDF} from '../../../olv-fiscal/fiscal-pdf.mjs';
+import {createNFSeTransport} from '../../../olv-fiscal/fiscal-nfse-transport.mjs';
+import {createFiscalActions} from '../../../olv-fiscal/fiscal-actions.mjs';
+import {createFiscalActionPDF} from '../../../olv-fiscal/fiscal-actions-pdf.mjs';
 import forge from 'npm:node-forge@1.4.4';
 import * as PDFLib from 'npm:pdf-lib@1.17.1';
 import ExcelJS from 'npm:exceljs@4.4.0';
@@ -35,7 +38,9 @@ const readWorkbook=async(bytes:Uint8Array)=>{
 };
 const createClient=(options:unknown)=>Deno.createHttpClient(options as Deno.CreateHttpClientOptions);
 const buildXML=(value:unknown)=>new XMLBuilder({ignoreAttributes:false,format:false,suppressEmptyNode:false}).build(value);
-const fiscal=createFiscalService({SignedXml,wire:createFiscalWire({createClient,parseXML,buildXML}),pdfGenerator:createFiscalPDF(PDFLib,bwip,parseXML),migrateDocuments:createDocumentMigration({readZip:(bytes:Uint8Array)=>JSZip.loadAsync(bytes)})});
+const getNFSeConfig=async(metadataOnly:boolean)=>{const repo=new RhcsRepository(url,key);return (await repo.request('/rest/v1/rpc/olv_rhcs_nfse_transport_get',{method:'POST',body:JSON.stringify({p_metadata_only:metadataOnly})})).json();};
+const wire=createFiscalWire({createClient,parseXML,buildXML,nfseTransport:createNFSeTransport({getConfig:()=>getNFSeConfig(false)})});
+const fiscal=createFiscalService({SignedXml,wire,fiscalActions:createFiscalActions({SignedXml,wire,parseXML,buildXML,pdfGenerator:createFiscalActionPDF(PDFLib)}),nfseTransportReady:async()=>!!(await getNFSeConfig(true))?.configured,pdfGenerator:createFiscalPDF(PDFLib,bwip,parseXML),migrateDocuments:createDocumentMigration({readZip:(bytes:Uint8Array)=>JSZip.loadAsync(bytes)})});
 const extensions=createExtensions({parseXML,forge,readWorkbook,fiscal,testSefaz:createSefazStatus({parseXML,createClient})});
 const windows=createWindowsHandler({contextProvider,repositoryFactory:()=>new RhcsRepository(url,key),pdfGenerator:createDraftPDF(PDFLib),...extensions});
 const legacy=createHandler({contextProvider});

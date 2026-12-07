@@ -1,6 +1,6 @@
 import {AppError,allowed,requireAccess}from'./domain.mjs';import{digits,text}from'./rhcs-model.mjs';
-import{certificateMetadata,certificateValue}from'./rhcs-certificate.mjs';import{transaction}from'./rhcs-write.mjs';
-import{buildNFe,buildDPS,signFiscalXML}from'./fiscal-xml.mjs';
+import{certificateMetadata,certificateValue}from'./rhcs-certificate.mjs';import{transaction,validateReturn}from'./rhcs-write.mjs';
+import{buildNFe,buildDPS,signFiscalXML,companyFiscal}from'./fiscal-xml.mjs';
 const sha=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
 const fail=message=>{throw new AppError(400,'FISCAL_VALIDATION',message);};
 const canEmit=ctx=>allowed(ctx,'RHCS','emitir');
@@ -9,7 +9,7 @@ const configDefault=()=>({productionEnabled:false,reviewed:false,defaultEnvironm
 export const fiscalSummary=doc=>Object.fromEntries(['id','kind','environment','series','number','source_id','status','access_key','authorized_key','protocol','receipt','last_error','created_at','updated_at'].map(k=>[k,doc[k]??null]));
 const patchFields=result=>Object.fromEntries(Object.entries(result).filter(([k])=>['status','protocol','receipt','response_xml','last_error','authorized_key'].includes(k)));
 function issuerDate(value){return new Date(Date.parse(value)-3*3600000).toISOString().slice(0,19)+'-03:00';}
-export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocuments,productionReady=FISCAL_PRODUCTION_READY}){
+export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocuments,fiscalActions,nfseTransportReady=async()=>true,productionReady=FISCAL_PRODUCTION_READY}){
  const getConfig=async repo=>({...configDefault(),...(await repo.data('settings')).fiscal});
  const getPayload=async(repo,body)=>{
   const kind=body.kind;if(!['NFE','NFSE'].includes(kind))fail('Escolha NF-e ou NFS-e.');
@@ -25,11 +25,13 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
  const prepare=async(repo,body,context)=>{
   requireAccess(context.ctx,'RHCS','emitir');const {kind,payload}=await getPayload(repo,body),config=await getConfig(repo),environment=Number(body.environment||2);
   if(![1,2].includes(environment))fail('Ambiente inválido.');
+  if(kind==='NFSE'&&!await nfseTransportReady())throw new AppError(423,'NFSE_TRANSPORT_REQUIRED','A conexão de NFS-e Nacional ainda está em configuração.');
   const issuer=(await repo.data('DADOSEMPRESA'))[0];
   if(environment===1&&payload.onlyHomologation)fail('Este rascunho foi criado exclusivamente para homologação. Crie uma nota com os dados reais da operação.');
   if(environment===1){if(!productionReady||!config.productionEnabled||!config.reviewed)throw new AppError(423,'PRODUCTION_DISABLED','Conclua a configuração de produção e a conferência fiscal.');
    if(!await repo.fiscalProof(kind))throw new AppError(423,'HOMOLOGATION_REQUIRED','Autorize primeiro uma '+kind+' em homologação neste portal.');
   }
+  if(environment===1&&kind==='NFE'&&payload.type!=='VENDA'){const keys=['webDrafts','GNFEENTRADA','PRODUTOSNFEENTRADA','SICNOVO_DEVITENS','controls','columnTypes'];const rows=await Promise.all(keys.map(async key=>[key,await repo.data(key)]));await validateReturn(Object.fromEntries(rows),payload,Number(body.source_id));}
   const series=environment===2?(kind==='NFE'?889:100):Number(config[kind].series),start=environment===2?1:Number(config[kind].start||1);
   if(environment===1&&kind==='NFE'&&series===parseInt(issuer.serienfe))fail('Use no portal uma série exclusiva, diferente da série em uso no Windows.');
   const cert=await credential(repo,issuer),now=new Date().toISOString();
@@ -63,8 +65,9 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
   return fiscalSummary(await settle(repo,doc,result,context.actor));
  };
  const read=async(repo,path,params,ctx)=>{
+  const eventResult=await fiscalActions?.read(repo,path,params,ctx);if(eventResult!==undefined)return eventResult;
   if(path==='/api/fiscal/config'){const [config,cert,nfeProof,nfseProof]=await Promise.all([getConfig(repo),certificateMetadata(repo),repo.fiscalProof('NFE'),repo.fiscalProof('NFSE')]);
-   return {config,certificate:cert,canEmit:canEmit(ctx),administrator:ctx.administrator,productionReady,homologation:{NFE:!!nfeProof,NFSE:!!nfseProof}};
+   const counters=await repo.fiscalCounters?.()||[];return {config,certificate:cert,canEmit:canEmit(ctx),administrator:ctx.administrator,productionReady,nfseTransportReady:await nfseTransportReady(),nextNumbers:Object.fromEntries(['NFE','NFSE'].map(kind=>[kind,counters.find(c=>c.kind===kind&&Number(c.series)===Number(config[kind].series))?.next_number||config[kind].start])),homologation:{NFE:!!nfeProof,NFSE:!!nfseProof}};
   }
   if(path==='/api/fiscal/documentos')return {documentos:await repo.fiscalList()};
   if(path==='/api/fiscal/parametros-nfse'){
@@ -79,6 +82,7 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
  };
  const write=async(repo,path,req,bytes,context)=>{
   if(!path.startsWith('/api/fiscal/'))return undefined;
+  const eventResult=await fiscalActions?.write(repo,path,req,bytes,context);if(eventResult!==undefined)return eventResult;
   if(path==='/api/fiscal/migracao/documentos')return migrateDocuments(repo,bytes,context);
   let body;try{body=JSON.parse(new TextDecoder().decode(bytes)||'{}');}catch{throw new AppError(400,'JSON','Dados fiscais inválidos.');}
   if(path==='/api/fiscal/config'){
@@ -96,14 +100,15 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
   if(path==='/api/fiscal/autoteste'){
    if(!context.ctx.administrator)throw new AppError(403,'FORBIDDEN','Somente o administrador pode executar a homologação inicial.');
    const kind=body.kind;if(!['NFE','NFSE'].includes(kind))fail('Escolha NF-e ou NFS-e.');
+   const issuer=companyFiscal((await repo.data('DADOSEMPRESA'))[0]);
    const key=kind==='NFE'?'webDrafts':'serviceDrafts',seedId=await sha(context.requestId+':homologation-seed');
    const stage={...context,requestId:seedId.slice(0,8)+'-'+seedId.slice(8,12)+'-4'+seedId.slice(13,16)+'-a'+seedId.slice(17,20)+'-'+seedId.slice(20,32),action:context.action+'/seed'};
    const source=await transaction(repo,[key],data=>{const id=kind==='NFE'?Math.max(2000000000,...data[key].map(d=>d.id))+1:context.requestId;
     const base={id,status:'RASCUNHO',onlyHomologation:true,createdAt:context.now,updatedAt:context.now,actor:context.actor};
     const draft=kind==='NFE'?{...base,type:'VENDA',token:crypto.randomUUID(),nnf:1,serie:'889',label:'AUTOTESTE-HML',natureza:'Saida para teste de homologacao',cfop:'5949',
-     dest:{nome:'DESTINATARIO FICTICIO PARA HOMOLOGACAO',cnpj:'11222333000181',endereco:'RUA DE HOMOLOGACAO',numero:'1',bairro:'CENTRO',codmun:'3159605',cidade:'SANTA RITA DO SAPUCAI',uf:'MG',cep:'37540000'},
+     dest:{nome:issuer.name,cnpj:issuer.cnpj,ie:issuer.ie,endereco:issuer.address,numero:issuer.number,bairro:issuer.district,codmun:issuer.municipality,cidade:issuer.city,uf:issuer.uf,cep:issuer.zip},
      itens:[{id:1,codigo:'TESTE',descricao:'ITEM FICTICIO PARA HOMOLOGACAO SEM VALOR FISCAL',ncm:'85177900',unidade:'UN',quantidade:1,vlr_unit:1,vlr_total:1}],referencias:[],fiscal:{csosn:'102',pisCst:'99',cofinsCst:'99',pisRate:0,cofinsRate:0,ipiCst:'53'}}:
-     {...base,destinatario:'TOMADOR FICTICIO PARA HOMOLOGACAO',documento:'11222333000181',descricao:'TESTE DE INTEGRACAO EM HOMOLOGACAO - SEM VALOR FISCAL',codigoServico:body.codigoServico||'140101',valor:1,percentualSimples:6,regimeApuracao:'1',retencaoISS:'1'};
+     {...base,destinatario:issuer.name,documento:issuer.cnpj,descricao:'TESTE DE INTEGRACAO EM HOMOLOGACAO - SEM VALOR FISCAL',codigoServico:body.codigoServico||'140101',valor:1,percentualSimples:6,regimeApuracao:'1',retencaoISS:'1'};
     data[key].push(draft);return {id};
    },stage);
    return emit(repo,{kind,source_id:source.id,environment:2},context);

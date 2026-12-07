@@ -26,7 +26,8 @@
     try{
       const response=await window.fetch(url.href);if(!response.ok){const data=await response.json();throw Error(data.erro||'Arquivo indisponível.');}
       const object=URL.createObjectURL(await response.blob()),download=document.createElement('a');
-      download.href=object;download.download=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||'OLV_RHCS_arquivo';
+      const extension=response.headers.get('Content-Type')?.includes('pdf')?'pdf':response.headers.get('Content-Type')?.includes('xml')?'xml':null;
+      download.href=object;download.download=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||(extension?'OLV_RHCS.'+extension:'OLV_RHCS_arquivo');
       document.body.appendChild(download);download.click();download.remove();status.textContent='Download preparado: '+download.download;setTimeout(()=>URL.revokeObjectURL(object),60000);setTimeout(()=>status.remove(),15000);
     }catch(error){status.textContent=error.message;alert(error.message);}
   },true);
