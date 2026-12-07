@@ -1,0 +1,5 @@
+import{createRequire}from'node:module';import{mkdirSync,writeFileSync}from'node:fs';import{createFiscalActionPDF}from'../olv-fiscal/fiscal-actions-pdf.mjs';
+const require=createRequire(import.meta.url),pdf=require('C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1205-35-0_26.1205.35.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/pdf-lib'),generate=createFiscalActionPDF(pdf);
+mkdirSync('.build/fiscal-reference/pdf',{recursive:true});
+for(const kind of['CCE','CANCELAMENTO'])writeFileSync('.build/fiscal-reference/pdf/'+kind+'.pdf',await generate({environment:2,number:1,series:889,access_key:'1'.repeat(44),payload:{issuer:{razao:'EMPRESA FICTICIA PARA TESTES',cnpj:'11.222.333/0001-81'}}},{kind,sequence:1,status:'AUTORIZADO',protocol:'123456789012345',created_at:'2026-12-07T18:00:00-03:00',text:kind==='CCE'?'TESTE DE CARTA DE CORRECAO EM HOMOLOGACAO - SEM VALOR FISCAL.':'CANCELAMENTO DE NOTA FICTICIA PARA VALIDACAO DO SISTEMA EM HOMOLOGACAO.'}));
+console.log('Created synthetic CC-e and cancellation PDFs.');

@@ -21,7 +21,7 @@ export function createWindowsHandler({contextProvider,repositoryFactory,pdfGener
       const path=url.pathname.slice(position+marker.length),params=url.searchParams;
       if(params.has('empresa')&&params.get('empresa').toLowerCase()!=='rhcs'||params.has('company')&&params.get('company')!=='RHCS')throw new AppError(403,'COMPANY','Este aplicativo atende exclusivamente à RH Comércio.');
       if(['/api/login','/api/logout','/api/trocar-senha','/api/admin/encerrar-sic'].includes(path))throw new AppError(423,'PORTAL_ACCOUNT','A conta e a sessão são gerenciadas pelo Portal Livion.');
-      if(/\/transmitir$|\/cancelar$|\/cce$/.test(path)&&!path.startsWith('/api/romaneio/'))throw new AppError(423,'FISCAL_NOT_CONFIGURED','A transmissão fiscal, o cancelamento e a CC-e ainda não estão liberados nesta versão web de testes. O A1 permite testar a conexão de homologação.');
+      if(/\/transmitir$|\/cancelar$|\/cce$/.test(path)&&!path.startsWith('/api/romaneio/'))throw new AppError(423,'FISCAL_NOT_CONFIGURED','Use o menu Emissão fiscal para transmitir notas e registrar eventos. Para notas antigas emitidas pelo Windows, registre os eventos no Windows.');
       const repo=repositoryFactory();
       if(req.method==='GET'){
         const download=path.match(/^\/api\/(?:arquivo|arquivo-autorizado|historico-erp\/arquivo)\/(xml|pdf)\/(\d{44})$/);

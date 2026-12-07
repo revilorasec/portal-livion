@@ -47,7 +47,7 @@ const legacy=createHandler({contextProvider});
 Deno.serve(req=>{
   const path=new URL(req.url).pathname;
   if(path.includes('/windows/'))return windows(req);
-  if(path.endsWith('/health')&&req.method==='GET')return Response.json({ok:true,name:'OLV Fiscal RHCS',version:VERSION,environment:'homologacao',storage:'private-supabase',historyImported:true,emissionEnabled:false},{headers:{'Cache-Control':'no-store'}});
+  if(path.endsWith('/health')&&req.method==='GET')return Response.json({ok:true,name:'OLV Fiscal RHCS',version:VERSION,environments:['homologacao','producao'],storage:'private-supabase',historyImported:true,emissionEnabled:true,productionRequiresConfigurationAndHomologation:true},{headers:{'Cache-Control':'no-store'}});
   return legacy(req);
 });
 

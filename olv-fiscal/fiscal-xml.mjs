@@ -46,6 +46,7 @@ export function buildNFe({payload,issuer,number,series,environment,cnf,issuedAt,
     if(Number(i.quantidade)<=0||Number(i.vlr_unit)<0)fail('Quantidade e preço inválidos no item '+(index+1));
     const cents=itemCents(i);total+=cents;const money=(cents/100n).toString()+'.'+(cents%100n).toString().padStart(2,'0');
     const quantity=decimal(i.quantidade,4),unit=decimal(i.vlr_unit,10),origin=pattern(i.origem||'0',/^[0-8]$/,'Origem do produto');
+    if(Number(quantity)!==Number(i.quantidade)||Number(unit)!==Number(i.vlr_unit))fail('Use até quatro casas decimais na quantidade e dez no valor unitário do item '+(index+1)+'.');
     const federal=(name,cst,rate)=>{const aliquot=scaled(rate||0,4),value=(cents*aliquot+500000n)/1000000n;const v=(value/100n)+'.'+(value%100n).toString().padStart(2,'0');if(name==='PIS')totalPis+=value;else totalCofins+=value;
       if(['04','05','06','07','08','09'].includes(cst))return '<'+name+'><'+name+'NT>'+tag('CST',cst)+'</'+name+'NT></'+name+'>';
       const group=['01','02'].includes(cst)?name+'Aliq':name+'Outr';return '<'+name+'><'+group+'>'+tag('CST',cst)+tag('vBC',money)+tag('p'+(name==='PIS'?'PIS':'COFINS'),decimal(rate||0,4))+tag('v'+name,v)+'</'+group+'></'+name+'>';};
@@ -71,7 +72,7 @@ export function buildNFe({payload,issuer,number,series,environment,cnf,issuedAt,
   const xml='<?xml version="1.0" encoding="UTF-8"?><NFe xmlns="'+NFE_NS+'"><infNFe versao="4.00" Id="NFe'+key+'"><ide>'+ide+'</ide><emit>'+emit+'</emit><dest>'+dest+'</dest>'+products+'<total><ICMSTot>'+totals+'</ICMSTot></total><transp>'+transp+'</transp>'+payment+(payload.infcpl?'<infAdic>'+tag('infCpl',text(payload.infcpl).slice(0,5000))+'</infAdic>':'')+'</infNFe></NFe>';
   return {xml,key,total:money(total),number,series:String(series),environment:env};
 }
-export function buildDPS({payload,issuer,number,series,environment,issuedAt,schemaVersion='1.00'}){
+export function buildDPS({payload,issuer,number,series,environment,issuedAt,schemaVersion='1.01'}){
   const cnpj=digits(issuer.cnpj),municipality=pattern(issuer.codmun,/^\d{7}$/,'Município do prestador'),env=String(environment),hml=env==='2'&&schemaVersion==='1.01';
   if(!['1.00','1.01'].includes(schemaVersion))fail('Versão da DPS inválida.');
   if(!validCNPJ(cnpj)||!['1','2'].includes(env))fail('Emitente ou ambiente da DPS inválido.');

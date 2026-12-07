@@ -2,6 +2,7 @@ import { AppError } from './domain.mjs';
 import { companyConfig, digits, text, validCNPJ } from './rhcs-model.mjs';
 import { catalogView } from './rhcs-model.mjs';
 import { returnBalance } from './rhcs-read.mjs';
+import { itemCents } from './fiscal-xml.mjs';
 const fail=message=>{throw new AppError(400,'VALIDATION',message);};
 const clean=(value,max=200)=>text(value).slice(0,max);
 const uuid=()=>crypto.randomUUID();
@@ -28,7 +29,7 @@ export function normalizeDraft(input){
     if(!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(price)||price<0)fail('Quantidade e valor unitário inválidos.');
     if(!text(item.descricao))fail('Informe a descrição de todos os itens.');
     return {...item,id:item.id||index+1,id_origem:item.id_origem??(input.type==='VENDA'?null:item.id??null),codigo:clean(item.codigo,60),descricao:clean(item.descricao,250),ncm:clean(item.ncm,8),
-      cfop:clean(item.cfop||input.cfop,4),unidade:clean(item.unidade||'UN',6),quantidade:quantity,vlr_unit:price,vlr_total:Math.round(quantity*price*100)/100};
+      cfop:clean(item.cfop||input.cfop,4),unidade:clean(item.unidade||'UN',6),quantidade:quantity,vlr_unit:price,vlr_total:Number(itemCents({quantidade:quantity,vlr_unit:price}))/100};
   });
   const references=Array.isArray(input.referencias)?input.referencias:text(input.referencias).split(/[\s,;]+/).filter(Boolean);
   if(references.some(key=>!/^\d{44}$/.test(key)))fail('As chaves das notas referenciadas devem ter 44 dígitos.');

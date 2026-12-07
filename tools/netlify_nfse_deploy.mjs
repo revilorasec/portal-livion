@@ -1,0 +1,7 @@
+import {readFileSync,writeFileSync} from 'node:fs';import {spawnSync} from 'node:child_process';import {randomBytes} from 'node:crypto';
+const [cli,privatePath,sourceDir,cnpj]=process.argv.slice(2);if(!cli||!privatePath||!sourceDir||!/^\d{14}$/.test(cnpj||''))throw Error('Informe CLI, configuração privada, diretório e CNPJ.');
+let config;try{config=JSON.parse(readFileSync(privatePath,'utf8'));}catch{config={secret:randomBytes(48).toString('base64url'),cnpj};writeFileSync(privatePath,JSON.stringify(config));}
+const command=spawnSync(process.execPath,[cli,'deploy','--prod','--no-build','--dir','public','--functions','netlify/functions','--secret-env','OLV_NFSE_TRANSPORT_SECRET='+config.secret,'--env','OLV_RHCS_CNPJ='+config.cnpj,'--json'],{cwd:sourceDir,env:{...process.env,CI:'1',NETLIFY_TELEMETRY_DISABLED:'1'},encoding:'utf8',maxBuffer:16*1024*1024});
+if(command.status!==0){console.error((command.stderr||command.stdout||'Falha na publicação').replaceAll(config.secret,'[segredo oculto]').slice(-4000));process.exit(command.status||1);}
+let output;try{output=JSON.parse(command.stdout.trim());}catch{throw Error('A CLI não devolveu metadados reconhecidos de publicação. Nenhum segredo foi impresso.');}
+config.deployment=Object.fromEntries(Object.entries(output).filter(([key])=>['site_id','deploy_id','deploy_url','deploy_ssl_url','url','admin_url','logs'].includes(key)));writeFileSync(privatePath,JSON.stringify(config));console.log(JSON.stringify(config.deployment));

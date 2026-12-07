@@ -1,5 +1,6 @@
 import { AppError, VERSION, allowed } from './domain.mjs';
 import { amount, catalogView, catalogSuggestions, companyConfig, dateBR, digits, normalize, notesView, status, text } from './rhcs-model.mjs';
+import { itemCents } from './fiscal-xml.mjs';
 
 export async function returnBalance(repo,row){
   const [products,returns,types,controls,webDrafts]=await Promise.all(['PRODUTOSNFEENTRADA','SICNOVO_DEVITENS','columnTypes','controls','webDrafts'].map(k=>repo.data(k)));
@@ -38,7 +39,7 @@ export async function noteDetail(repo,kind,id){
   const row=rows.find(r=>Number(r.id_nfe)===id);if(!row)throw new AppError(404,'NOT_FOUND','Nota não encontrada.');
   const key=text(row.chave),[pdf,xml,balance]=await Promise.all([key?documentInfo(repo,'pdf',key):null,key?documentInfo(repo,'xml',key):null,kind==='entrada'?returnBalance(repo,row):null]);
   return {id,numero:row.numnfe,serie:row.serie,data_emissao:dateBR(row.dtaemi),data_saida:dateBR(row.dtasaida),situacao:row.situacao,status:status(row,kind),
-    chave:key,protocolo:row.protocolo,cfop:row.cfop,natureza:row.naturezaop,finalidade:row.finalidade,valor_total:amount(types,table,'valortot',row.valortot),obs:row.obs,
+    chave:key,protocolo:row.protocolo,fiscal_document_id:row.doc_web_id||null,cfop:row.cfop,natureza:row.naturezaop,finalidade:row.finalidade,valor_total:amount(types,table,'valortot',row.valortot),obs:row.obs,
     cliente:{nome:row.c0||row.nomecli,endereco:row.c1,bairro:row.c3,cidade:row.c4,uf:row.c5,cep:row.c6,cnpj:row.c7||row.cnpj,ie:row.c8},
     transportadora:{nome:row.trnome,endereco:row.tr0,cidade:row.tr1,frete:row.tr4},
     itens:items.filter(i=>text(i.numnfe)===text(row.numnfe)).map(i=>({codigo:i.p0,descricao:i.p1,unidade:i.p4,quantidade:amount(types,itemsTable,'p5',i.p5),
@@ -48,13 +49,13 @@ export async function noteDetail(repo,kind,id){
 export async function readWindows(repo,path,params,ctx){
   const get=key=>params.get(key)||'';
   if(path==='/api/sessao')return {logado:true,admin:ctx.administrator,usuario:ctx.user.email,nome:ctx.user.name,
-    versao:VERSION,empresas:[{id:'rhcs',nome:'RH Comércio'}],empresa_atual:'rhcs',permissoes:{emitir:allowed(ctx,'RHCS','editar_rascunhos'),cadastros:allowed(ctx,'RHCS','cadastros'),cancelar_nfe:false},coordenacao:{tipo_cliente:'web'}};
+    versao:VERSION,empresas:[{id:'rhcs',nome:'RH Comércio'}],empresa_atual:'rhcs',permissoes:{emitir:allowed(ctx,'RHCS','editar_rascunhos'),fiscal_emitir:allowed(ctx,'RHCS','emitir'),eventos:allowed(ctx,'RHCS','eventos'),cadastros:allowed(ctx,'RHCS','cadastros'),cancelar_nfe:allowed(ctx,'RHCS','eventos')},coordenacao:{tipo_cliente:'web'}};
   if(path==='/api/emissao/estado'){const settings=(await repo.data('settings')).fiscal;return {nivel:'aviso',texto:settings?.productionEnabled?'Emissão web RHCS: confira o ambiente antes de confirmar. Produção disponível para os tipos aprovados em homologação.':'Homologação fiscal disponível, sem valor fiscal. Configure a produção após os testes, no menu Emissão fiscal.'};}
   if(path==='/api/empresa-config')return companyConfig((await repo.data('DADOSEMPRESA'))[0]);
   if(path==='/api/devolucao/proxima'){
     const config=companyConfig((await repo.data('DADOSEMPRESA'))[0]);
     const drafts=await repo.data('webDrafts');
-    return {proxima_nfe:Math.max(0,...drafts.map(d=>Number(d.nnf)||0))+1,serie:'999',alerta:{mensagem:'Numeração exclusiva dos testes web (série 999). A numeração do Windows permanece preservada.'}};
+    return {proxima_nfe:Math.max(0,...drafts.map(d=>Number(d.nnf)||0))+1,serie:'889',alerta:{mensagem:'Rascunho: série e número fiscais serão reservados ao confirmar a transmissão. Homologação utiliza a série 889; produção utiliza a série configurada no portal.'}};
   }
   if(path==='/api/dashboard'){
     const [incoming,outgoing,customers,carriers,drafts]=await Promise.all([notesView(repo,'entrada'),notesView(repo,'saida'),repo.data('CLIENTES'),repo.data('TRANSPORTADORA'),repo.data('webDrafts')]);
@@ -74,10 +75,10 @@ export async function readWindows(repo,path,params,ctx){
     return rows.map(({raw,...n})=>n);
   }
   if(path==='/api/notas/naturezas')return {itens:[...new Set((await repo.data('GNFE')).map(r=>text(r.naturezaop)).filter(Boolean))].sort().map(n=>({valor:n,rotulo:n}))};
-  const detail=path.match(/^\/api\/nota\/(entrada|saida)\/(\d+)$/);if(detail)return noteDetail(repo,detail[1],Number(detail[2]));
+  const detail=path.match(/^\/api\/nota\/(entrada|saida)\/(\d+)$/);if(detail){const note=await noteDetail(repo,detail[1],Number(detail[2]));note.pode_cancelar_nfe=!!note.fiscal_document_id&&allowed(ctx,'RHCS','eventos');return note;}
   if(path==='/api/dashboard/detalhes/rascunhos'){
     const drafts=(await repo.data('webDrafts')).filter(d=>d.status==='RASCUNHO').filter(d=>!get('q')||normalize(JSON.stringify(d)).includes(normalize(get('q'))));
-    return {itens:drafts.map(d=>({id:d.id,numero:d.label,cliente:d.dest.nome,destinatario:d.dest.nome,cnpj:d.dest.cnpj,data:dateBR(d.updatedAt),valor:d.itens.reduce((s,i)=>s+i.quantidade*i.vlr_unit,0),status:'rascunho',motivo:d.type==='VENDA'?'Venda · teste web':'Devolução · teste web',origem_registro:d.origem||'WEB'})),total:drafts.length};
+    return {itens:drafts.map(d=>({id:d.id,numero:d.label,cliente:d.dest.nome,destinatario:d.dest.nome,cnpj:d.dest.cnpj,data:dateBR(d.updatedAt),valor:d.itens.reduce((s,i)=>s+Number(itemCents(i))/100,0),status:'rascunho',motivo:d.type==='VENDA'?'Venda · rascunho':'Devolução · rascunho',origem_registro:d.origem||'WEB'})),total:drafts.length};
   }
   if(path==='/api/dashboard/detalhes/sem-retorno'){
     const notes=(await notesView(repo,'saida',params)).filter(n=>n.status==='pendente');

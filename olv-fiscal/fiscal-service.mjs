@@ -4,7 +4,7 @@ import{buildNFe,buildDPS,signFiscalXML,companyFiscal}from'./fiscal-xml.mjs';
 const sha=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
 const fail=message=>{throw new AppError(400,'FISCAL_VALIDATION',message);};
 const canEmit=ctx=>allowed(ctx,'RHCS','emitir');
-export const FISCAL_PRODUCTION_READY=false;
+export const FISCAL_PRODUCTION_READY=true;
 const configDefault=()=>({productionEnabled:false,reviewed:false,defaultEnvironment:'2',NFE:{series:2,start:1},NFSE:{series:100,start:1}});
 export const fiscalSummary=doc=>Object.fromEntries(['id','kind','environment','series','number','source_id','status','access_key','authorized_key','protocol','receipt','last_error','created_at','updated_at'].map(k=>[k,doc[k]??null]));
 const patchFields=result=>Object.fromEntries(Object.entries(result).filter(([k])=>['status','protocol','receipt','response_xml','last_error','authorized_key'].includes(k)));
@@ -36,7 +36,7 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
   if(environment===1&&kind==='NFE'&&series===parseInt(issuer.serienfe))fail('Use no portal uma série exclusiva, diferente da série em uso no Windows.');
   const cert=await credential(repo,issuer),now=new Date().toISOString();
   build(kind,{issuer,payload,number:1,series,environment,cnf:12345678,issuedAt:issuerDate(now)});
-  const packet={issuer,payload,...(kind==='NFSE'?{xmlVersion:'1.00'}:{})};
+  const packet={issuer,payload,...(kind==='NFSE'?{xmlVersion:'1.01'}:{})};
   let doc=await repo.fiscalReserve({p_kind:kind,p_environment:environment,p_series:series,p_source_id:String(body.source_id),p_payload:packet,p_payload_hash:await sha(JSON.stringify(packet)),p_actor:context.actor,p_start:start});
   if(doc.status==='PREPARADO'){
    const built=build(kind,{issuer:doc.payload.issuer,payload:doc.payload.payload,number:doc.number,series:doc.series,environment:doc.environment,cnf:doc.cnf,issuedAt:issuerDate(doc.issued_at)});
@@ -73,7 +73,7 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
   if(path==='/api/fiscal/documentos')return {documentos:await repo.fiscalList()};
   if(path==='/api/fiscal/parametros-nfse'){
    if(!ctx.administrator)throw new AppError(403,'FORBIDDEN','Somente o administrador pode testar a parametrização fiscal.');
-   const issuer=(await repo.data('DADOSEMPRESA'))[0];return wire.nfseParameters(await credential(repo,issuer),2,String(issuer.codmun),params.get('servico')||null);
+   const issuer=(await repo.data('DADOSEMPRESA'))[0];return wire.nfseParameters(await credential(repo,issuer),Number(params.get('ambiente')||2),String(issuer.codmun),params.get('servico')||null);
   }
   const download=path.match(/^\/api\/fiscal\/documentos\/([0-9a-f-]{36})\/(xml|pdf)$/i);
   if(download){const doc=await repo.fiscalGet(download[1]),name=(doc.kind==='NFE'?'NFE':'NFSE')+'_'+(doc.environment===2?'HML_':'')+doc.number;
