@@ -1,3 +1,4 @@
+import { nextNFe } from './fiscal-numbering.mjs';
 import {AppError,allowed,requireAccess}from'./domain.mjs';import{digits,text}from'./rhcs-model.mjs';
 import{certificateMetadata,certificateValue}from'./rhcs-certificate.mjs';import{transaction,validateReturn}from'./rhcs-write.mjs';
 import{buildNFe,buildDPS,signFiscalXML,companyFiscal}from'./fiscal-xml.mjs';
@@ -5,7 +6,7 @@ const sha=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA
 const fail=message=>{throw new AppError(400,'FISCAL_VALIDATION',message);};
 const canEmit=ctx=>allowed(ctx,'RHCS','emitir');
 export const FISCAL_PRODUCTION_READY=true;
-const configDefault=()=>({productionEnabled:false,reviewed:false,defaultEnvironment:'2',NFE:{series:2,start:1},NFSE:{series:100,start:1}});
+const configDefault=()=>({productionEnabled:false,reviewed:false,defaultEnvironment:'2',NFE:{series:1,start:1},NFSE:{series:100,start:1}});
 export const fiscalSummary=doc=>Object.fromEntries(['id','kind','environment','series','number','source_id','status','access_key','authorized_key','protocol','receipt','last_error','created_at','updated_at'].map(k=>[k,doc[k]??null]));
 const patchFields=result=>Object.fromEntries(Object.entries(result).filter(([k])=>['status','protocol','receipt','response_xml','last_error','authorized_key'].includes(k)));
 function issuerDate(value){return new Date(Date.parse(value)-3*3600000).toISOString().slice(0,19)+'-03:00';}
@@ -32,8 +33,8 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
    if(!await repo.fiscalProof(kind))throw new AppError(423,'HOMOLOGATION_REQUIRED','Autorize primeiro uma '+kind+' em homologação neste portal.');
   }
   if(environment===1&&kind==='NFE'&&payload.type!=='VENDA'){const keys=['webDrafts','GNFEENTRADA','PRODUTOSNFEENTRADA','SICNOVO_DEVITENS','controls','columnTypes'];const rows=await Promise.all(keys.map(async key=>[key,await repo.data(key)]));await validateReturn(Object.fromEntries(rows),payload,Number(body.source_id));}
-  const series=environment===2?(kind==='NFE'?889:100):Number(config[kind].series),start=environment===2?1:Number(config[kind].start||1);
-  if(environment===1&&kind==='NFE'&&series===parseInt(issuer.serienfe))fail('Use no portal uma série exclusiva, diferente da série em uso no Windows.');
+  const series=environment===2?(kind==='NFE'?889:100):Number(config[kind].series);let start=environment===2?1:Number(config[kind].start||1);
+  if(environment===1&&kind==='NFE'){const numbering=await nextNFe(repo);if(start<numbering.proxima_nfe)start=numbering.proxima_nfe;}
   const cert=await credential(repo,issuer),now=new Date().toISOString();
   build(kind,{issuer,payload,number:1,series,environment,cnf:12345678,issuedAt:issuerDate(now)});
   const packet={issuer,payload,...(kind==='NFSE'?{xmlVersion:'1.01'}:{})};
@@ -91,7 +92,7 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
    const next={...configDefault(),...body,reviewed:body.reviewed===true,productionEnabled:body.productionEnabled===true};
    const issuer=(await repo.data('DADOSEMPRESA'))[0];
    for(const kind of ['NFE','NFSE']){const cfg=next[kind];if(!cfg||!Number.isInteger(Number(cfg.series))||!Number.isSafeInteger(Number(cfg.start))||Number(cfg.start)<1||Number(cfg.series)<(kind==='NFE'?0:1)||Number(cfg.series)>(kind==='NFE'?889:49999))fail('Série ou número inicial inválidos.');next[kind]={series:Number(cfg.series),start:Number(cfg.start)};}
-   if(next.NFE.series===parseInt(issuer.serienfe))fail('A série do portal deve ser diferente da série do Windows enquanto ambos estiverem em uso.');
+   const numbering=await nextNFe({data:async key=>key==='settings'?{fiscal:next}:repo.data(key),fiscalCounters:()=>repo.fiscalCounters?.()||[]});if(next.NFE.start<numbering.proxima_nfe)fail('O próximo número disponível nesta série é '+numbering.proxima_nfe+'.');
    if(next.productionEnabled&&!next.reviewed)fail('Confirme a revisão das séries, numeração e regras fiscais antes de habilitar a produção.');
    if(next.productionEnabled&&!productionReady)throw new AppError(423,'PRODUCTION_DISABLED','A conferência técnica final da emissão em produção está em andamento.');
    if(next.productionEnabled&&!await repo.fiscalProof('NFE')&&!await repo.fiscalProof('NFSE'))fail('Conclua uma emissão autorizada em homologação antes de habilitar a produção.');

@@ -1,3 +1,4 @@
+import { nextNFe } from './fiscal-numbering.mjs';
 import { AppError, VERSION, allowed } from './domain.mjs';
 import { amount, catalogView, catalogSuggestions, companyConfig, dateBR, digits, normalize, notesView, status, text } from './rhcs-model.mjs';
 import { itemCents } from './fiscal-xml.mjs';
@@ -53,9 +54,7 @@ export async function readWindows(repo,path,params,ctx){
   if(path==='/api/emissao/estado'){const settings=(await repo.data('settings')).fiscal;return {nivel:'aviso',texto:settings?.productionEnabled?'Emissão web RHCS: confira o ambiente antes de confirmar. Produção disponível para os tipos aprovados em homologação.':'Homologação fiscal disponível, sem valor fiscal. Configure a produção após os testes, no menu Emissão fiscal.'};}
   if(path==='/api/empresa-config')return companyConfig((await repo.data('DADOSEMPRESA'))[0]);
   if(path==='/api/devolucao/proxima'){
-    const config=companyConfig((await repo.data('DADOSEMPRESA'))[0]);
-    const drafts=await repo.data('webDrafts');
-    return {proxima_nfe:Math.max(0,...drafts.map(d=>Number(d.nnf)||0))+1,serie:'889',alerta:{mensagem:'Rascunho: série e número fiscais serão reservados ao confirmar a transmissão. Homologação utiliza a série 889; produção utiliza a série configurada no portal.'}};
+    return nextNFe(repo);
   }
   if(path==='/api/dashboard'){
     const [incoming,outgoing,customers,carriers,drafts]=await Promise.all([notesView(repo,'entrada'),notesView(repo,'saida'),repo.data('CLIENTES'),repo.data('TRANSPORTADORA'),repo.data('webDrafts')]);
@@ -118,15 +117,15 @@ export async function readWindows(repo,path,params,ctx){
     const ids=(get('ids')||get('id')).split(',').map(Number),rows=(await repo.data('GNFEENTRADA')).filter(r=>ids.includes(Number(r.id_nfe)));
     if(!rows.length)throw new AppError(400,'NO_INVOICES','Selecione as notas de origem.');
     const cnpjs=new Set(rows.map(r=>digits(r.c7||r.cnpj)));if(cnpjs.size!==1)throw new AppError(400,'RECIPIENT_MISMATCH','As notas devem pertencer ao mesmo destinatário.');
-    const first=rows[0],balances=await Promise.all(rows.map(r=>returnBalance(repo,r)));
-    return {dest:{nome:first.c0||first.nomecli,cnpj:first.c7||first.cnpj,ie:first.c8,endereco:first.c1,numero_end:first.c2,bairro:first.c3,cidade:first.c4,uf:first.c5,cep:first.c6},
+    const first=rows[0],customer=(await repo.data('CLIENTES')).find(c=>digits(c.cgc||c.cnpj)===digits(first.c7||first.cnpj))||{},balances=await Promise.all(rows.map(r=>returnBalance(repo,r)));
+    return {dest:{nome:first.c0||first.nomecli,cnpj:first.c7||first.cnpj,ie:first.c8,endereco:first.c1,numero:first.c2||customer.numero||customer.numero_end||'S/N',numero_end:first.c2||customer.numero||customer.numero_end||'S/N',bairro:first.c3,cidade:first.c4,uf:first.c5,cep:first.c6,codmun:first.c10||customer.codmun||customer.codmunicipio||'',fone:first.c9||customer.fone||'',email:customer.email||''},
       referencias:rows.map(r=>r.chave).filter(Boolean),notas:rows.map((r,index)=>({id:r.id_nfe,numero:r.numnfe,chave:r.chave,data:dateBR(r.dtaemi),
         itens:balances[index].itens.map(i=>({...i,qtd_original:i.original,ja_devolvida:i.devolvida,saldo:i.disponivel,origem:'0'}))})),
       itens:balances.flatMap((b,index)=>b.itens.map(i=>({...i,id_origem:i.id,nota_origem:rows[index].numnfe,quantidade:i.disponivel,saldo:i.disponivel}))),avisos:[]};
   }
   const draft=path.match(/^\/api\/rascunho\/(\d+)$/);if(draft){
     const d=(await repo.data('webDrafts')).find(d=>d.id===Number(draft[1])&&d.status!=='EXCLUIDO');
-    if(!d)throw new AppError(404,'NOT_FOUND','Rascunho não encontrado.');return {...d,numero:d.nnf+'/999',cliente:d.dest.nome,cnpj:d.dest.cnpj,obs:d.infcpl,editavel:true};
+    if(!d)throw new AppError(404,'NOT_FOUND','Rascunho não encontrado.');return {...d,numero:d.nnf+'/'+(d.serie||'001'),cliente:d.dest.nome,cnpj:d.dest.cnpj,obs:d.infcpl,editavel:true};
   }
   if(path==='/api/historico-erp'){
     const notes=await notesView(repo,'saida');return {fonte:'Histórico preservado do OLV Fiscal Windows',total:notes.length,canceladas:notes.filter(n=>n.status==='cancelada').length,

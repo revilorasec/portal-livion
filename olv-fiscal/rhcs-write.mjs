@@ -1,3 +1,4 @@
+import { nextNFe } from './fiscal-numbering.mjs';
 import { AppError } from './domain.mjs';
 import { companyConfig, digits, text, validCNPJ } from './rhcs-model.mjs';
 import { catalogView } from './rhcs-model.mjs';
@@ -155,22 +156,22 @@ export async function writeWindows(repo,path,method,body,context){
     if(previous)rows[rows.indexOf(previous)]=row;else rows.push(row);return {ok:true,id};
   },context);
   if(path==='/api/devolucao/preparar'){
-    const draft=normalizeDraft(body);
+    const numbering=await nextNFe(repo),draft=normalizeDraft(body);
     const keys=draft.type==='VENDA'?['webDrafts']:['webDrafts','GNFEENTRADA','PRODUTOSNFEENTRADA','SICNOVO_DEVITENS','controls','columnTypes'];
     return transaction(repo,keys,async data=>{
       let current=body.rascunho_id?data.webDrafts.find(d=>d.id===Number(body.rascunho_id)):body.romaneio_id?data.webDrafts.find(d=>d.romaneio_id===Number(body.romaneio_id)&&d.status==='TEMPORARIO'&&d.actor===context.actor):null;
       if(body.rascunho_id&&!current)fail('Rascunho não encontrado.');
       if(body.romaneio_id&&!current)fail('Reserva do romaneio não encontrada para seu usuário.');
       if(draft.type!=='VENDA')await validateReturn(data,draft,current?.id);
-      if(!current){const id=Math.max(2000000000,...data.webDrafts.map(d=>d.id))+1;current={id,token:uuid(),nnf:Math.max(0,...data.webDrafts.map(d=>Number(d.nnf)||0))+1,serie:'999',label:'HML-'+(id-2000000000),createdAt:context.now,status:'RASCUNHO'};data.webDrafts.push(current);}
+      if(!current){const id=Math.max(2000000000,...data.webDrafts.map(d=>d.id))+1;current={id,token:uuid(),nnf:numbering.proxima_nfe,serie:numbering.serie,label:numbering.proxima_nfe+'/'+numbering.serie,createdAt:context.now,status:'RASCUNHO'};data.webDrafts.push(current);}
       Object.assign(current,draft,{updatedAt:context.now,actor:context.actor,status:'RASCUNHO',expiresAt:null});
-      return {ok:true,token:current.token,nnf:current.nnf,serie:'999',referencias:current.referencias,rascunho_id:current.id,ini:'RASCUNHO DE HOMOLOGAÇÃO — SEM VALOR FISCAL'};
+      return {ok:true,token:current.token,nnf:current.nnf,serie:current.serie,referencias:current.referencias,rascunho_id:current.id,ini:'RASCUNHO — SEM VALOR FISCAL'};
     },context);
   }
   if(['/api/devolucao/salvar-rascunho','/api/devolucao/rascunho','/api/devolucao/gerar'].includes(path)){
     const drafts=await repo.data('webDrafts'),draft=drafts.find(d=>d.token===body.token&&d.status!=='EXCLUIDO');
     if(!draft)fail('Rascunho não encontrado.');return {ok:true,id:draft.id,rascunho_id:draft.id,numero:draft.label,nnf:draft.label,
-    serie:'999',url:'/api/devolucao/rascunho-pdf/'+draft.token,pdf_url:'/api/devolucao/rascunho-pdf/'+draft.token,xml_url:'/api/devolucao/xml/'+draft.token,referencias:draft.referencias};
+    serie:draft.serie,url:'/api/devolucao/rascunho-pdf/'+draft.token,pdf_url:'/api/devolucao/rascunho-pdf/'+draft.token,xml_url:'/api/devolucao/xml/'+draft.token,referencias:draft.referencias};
   }
   const draft=path.match(/^\/api\/rascunho\/(\d+)$/);
   if(draft)return transaction(repo,['webDrafts','GNFEENTRADA','PRODUTOSNFEENTRADA','SICNOVO_DEVITENS','controls','columnTypes'],async data=>{
@@ -185,7 +186,7 @@ export async function writeWindows(repo,path,method,body,context){
     const draft=data.webDrafts.find(d=>d.token===body.token);if(!draft)fail('Rascunho não encontrado.');
     const number=Number(body.nnf);if(!Number.isInteger(number)||number<1||number>999999999)fail('Número de teste inválido.');
     if(data.webDrafts.some(d=>d.token!==body.token&&d.nnf===number))fail('Este número já está reservado em outro rascunho de teste.');
-    draft.nnf=number;return {ok:true,nnf:number,serie:'999',ini:'RASCUNHO DE HOMOLOGAÇÃO — SEM VALOR FISCAL'};
+    draft.nnf=number;return {ok:true,nnf:number,serie:'999',ini:'RASCUNHO — SEM VALOR FISCAL'};
   },context);
   const excludeDraft=path.match(/^\/api\/nota\/saida\/(\d+)\/excluir-rascunho$/);
   if(excludeDraft)return transaction(repo,['webDrafts'],data=>{const draft=data.webDrafts.find(d=>d.id===Number(excludeDraft[1]));if(!draft)fail('Somente rascunhos web podem ser excluídos nesta homologação.');draft.status='EXCLUIDO';draft.deletedAt=context.now;draft.deletedBy=context.actor;return {ok:true};},context);

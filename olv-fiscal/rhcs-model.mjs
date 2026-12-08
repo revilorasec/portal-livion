@@ -103,7 +103,7 @@ export async function notesView(repo,kind,params=new URLSearchParams()){
   const table=kind==='entrada'?'GNFEENTRADA':'GNFE';
   const [original,types]=await Promise.all([repo.data(table),repo.data('columnTypes')]);
   const rows=[...original];
-  if(kind==='saida')for(const draft of (await repo.data('webDrafts')).filter(d=>d.status==='RASCUNHO'&&!d.onlyHomologation))rows.push({id_nfe:draft.id,numnfe:draft.label,serie:'999',
+  if(kind==='saida')for(const draft of (await repo.data('webDrafts')).filter(d=>d.status==='RASCUNHO'&&!d.onlyHomologation))rows.push({id_nfe:draft.id,numnfe:draft.label,serie:draft.serie||'001',
     nomecli:draft.dest.nome,cnpj:draft.dest.cnpj,dtaemi:draft.updatedAt,valortot:draft.itens.reduce((sum,i)=>sum+i.quantidade*i.vlr_unit,0),naturezaop:draft.natureza,cfop:draft.cfop,situacao:'',chave:'',protocolo:''});
   return rows.map(r=>({id:r.id_nfe,numero:r.numnfe,serie:r.serie,cliente:r.nomecli,cnpj:r.cnpj,data:dateBR(r.dtaemi),dataISO:text(r.dtaemi).slice(0,10),
     valor:amount(types,table,'valortot',r.valortot),natureza:r.naturezaop,cfop:r.cfop,status:status(r,kind),chave:r.chave,protocolo:r.protocolo,raw:r}))

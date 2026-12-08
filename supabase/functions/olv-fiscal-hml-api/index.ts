@@ -28,13 +28,12 @@ const contextProvider=async(token:string)=>{
 };
 const readWorkbook=async(bytes:Uint8Array)=>{
   const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(bytes);
-  let best:unknown[][]=[],score=-1;
+  const worksheets=[];
   for(const sheet of workbook.worksheets){
     if(sheet.rowCount>25000||sheet.columnCount>150)throw new AppError(400,'WORKBOOK_LIMIT','Planilha acima do limite de 25.000 linhas e 150 colunas.');
-    const rows:unknown[][]=[];sheet.eachRow({includeEmpty:true},row=>rows.push(Array.from({length:sheet.columnCount},(_,i)=>{const cell=row.getCell(i+1);return typeof cell.value==='number'?cell.value:cell.text;})));
-    const current=Math.max(0,...rows.slice(0,40).map(row=>row.filter(v=>/^(nf|nfe|nf de origem|nota fiscal|part number|pn|quantidade|qtde|qtd)$/i.test(String(v).trim())).length));
-    if(current>score){score=current;best=rows;}
-  }return best;
+    const rows:unknown[][]=[];sheet.eachRow({includeEmpty:true},row=>rows.push(Array.from({length:sheet.columnCount},(_,i)=>{const cell=row.getCell(i+1),value=cell.value;if(typeof value==='number')return value;if(value&&typeof value==='object'&&'result' in value)return value.result;return cell.text;})));
+    worksheets.push({name:sheet.name,rows});
+  }return {worksheets};
 };
 const createClient=(options:unknown)=>Deno.createHttpClient(options as Deno.CreateHttpClientOptions);
 const buildXML=(value:unknown)=>new XMLBuilder({ignoreAttributes:false,format:false,suppressEmptyNode:false}).build(value);
