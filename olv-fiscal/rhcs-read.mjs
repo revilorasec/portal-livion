@@ -32,7 +32,7 @@ export async function documentInfo(repo,kind,key,event=null){
 }
 export async function noteDetail(repo,kind,id){
   const own=kind==='saida'?(await repo.data('webDrafts')).find(d=>d.id===id&&['RASCUNHO','TEMPORARIO'].includes(d.status)):null;
-  if(own)return {id,numero:own.label,serie:'TESTE',data_emissao:dateBR(own.updatedAt),status:'rascunho',chave:'',protocolo:'',
+  if(own)return {id,numero:own.label,serie:own.serie||'001',data_emissao:dateBR(own.updatedAt),status:'rascunho',chave:'',protocolo:'',
     natureza:own.natureza,cfop:own.cfop,valor_total:own.itens.reduce((s,i)=>s+i.quantidade*i.vlr_unit,0),cliente:{nome:own.dest.nome,cnpj:own.dest.cnpj,...own.dest},
     transportadora:own.transp||{},itens:own.itens,obs:own.infcpl,cartas_correcao:[],tem_pdf:false,tem_xml:false};
   const table=kind==='entrada'?'GNFEENTRADA':'GNFE',itemsTable=kind==='entrada'?'PRODUTOSNFEENTRADA':'PRODUTOSNFE';

@@ -79,6 +79,7 @@ export function buildDPS({payload,issuer,number,series,environment,issuedAt,sche
   const serie=pattern(String(series),/^\d{1,5}$/,'Série da DPS');if(Number(serie)<1||Number(serie)>49999)fail('Use uma série de DPS própria da integração (1 a 49999).');
   const num=pattern(String(number),/^[1-9]\d{0,14}$/,'Número da DPS'),id='DPS'+municipality+'2'+cnpj+serie.padStart(5,'0')+num.padStart(15,'0');
   const document=digits(payload.documento),destName=field(payload.destinatario,'Tomador do serviço',2,150);if(![11,14].includes(document.length)||document.length===14&&!validCNPJ(document))fail('CPF/CNPJ do tomador inválido.');
+  if(document===cnpj)fail('O tomador do serviço deve ser diferente da RH Comércio.');
   const code=pattern(digits(payload.codigoServico),/^\d{6}$/,'Código de tributação nacional do serviço'),nbs=payload.nbs?pattern(digits(payload.nbs),/^\d{9}$/,'NBS'):'';
   if(Number(payload.valor)<=0)fail('Valor do serviço inválido.');
   const competencia=payload.competencia||issuedAt.slice(0,10);pattern(competencia,/^\d{4}-\d{2}-\d{2}$/,'Competência');
