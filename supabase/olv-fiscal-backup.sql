@@ -16,7 +16,7 @@ revoke all on public.olv_rhcs_backup_jobs,public.olv_rhcs_backup_parts from publ
 grant all on public.olv_rhcs_backup_jobs,public.olv_rhcs_backup_parts to service_role;
 
 create or replace function public.olv_rhcs_backup_capture(p_id uuid,p_actor text,p_header jsonb,p_credential_frame text,p_source_hash text)
-returns jsonb language plpgsql security invoker set search_path='' as $$
+returns jsonb language plpgsql security invoker set search_path='' set statement_timeout='45s' as $$
 declare result jsonb;
 begin
  if coalesce(auth.role(),'')<>'service_role' then raise exception 'FORBIDDEN'; end if;
@@ -31,7 +31,8 @@ begin
  insert into public.olv_rhcs_backup_jobs(id,actor,header,credential_frame,source_hash) values(p_id,p_actor,p_header,p_credential_frame,p_source_hash);
  -- All seven source queries below share this INSERT's MVCC snapshot.
  insert into public.olv_rhcs_backup_parts(job_id,name,data)
- select p_id,'collections',coalesce(jsonb_agg(to_jsonb(t) order by t.key),'[]') from public.olv_rhcs_hml_collections t
+ select p_id,'collections',coalesce(jsonb_agg(to_jsonb(t)-'data' order by t.key),'[]') from public.olv_rhcs_hml_collections t
+ union all select p_id,'collection.'||t.key,t.data from public.olv_rhcs_hml_collections t
  union all select p_id,'fiscal_sequences',coalesce(jsonb_agg(to_jsonb(t)),'[]') from public.olv_rhcs_fiscal_sequences t
  union all select p_id,'fiscal_documents',coalesce(jsonb_agg(to_jsonb(t)),'[]') from public.olv_rhcs_fiscal_documents t
  union all select p_id,'fiscal_actions',coalesce(jsonb_agg(to_jsonb(t)),'[]') from public.olv_rhcs_fiscal_actions t
@@ -39,7 +40,7 @@ begin
  union all select p_id,'audit',coalesce(jsonb_agg(to_jsonb(t)),'[]') from public.olv_rhcs_hml_audit t
  union all select p_id,'catalog',coalesce(jsonb_agg(to_jsonb(t)),'[]') from public.portal_apps t where t.key='olv-fiscal'
  union all select p_id,'inventory',coalesce(jsonb_agg(jsonb_build_object('name',t.name,'bytes',(t.metadata->>'size')::bigint,'mime',t.metadata->>'mimetype','etag',t.metadata->>'eTag','updated_at',t.updated_at) order by t.name),'[]') from storage.objects t where bucket_id='olv-rhcs-hml';
- select jsonb_build_object('company','RHCS','cnpj','18979018000142','schemaVersion',1,'id',p_id,'createdAt',now(),'sourceHash',p_source_hash,'parts',(select jsonb_object_agg(name,jsonb_array_length(data)) from public.olv_rhcs_backup_parts where job_id=p_id),'storageBytes',(select coalesce(sum((i->>'bytes')::bigint),0) from public.olv_rhcs_backup_parts p cross join lateral jsonb_array_elements(p.data) i where job_id=p_id and name='inventory')) into result;
+ select jsonb_build_object('company','RHCS','cnpj','18979018000142','schemaVersion',1,'id',p_id,'createdAt',now(),'sourceHash',p_source_hash,'parts',(select jsonb_object_agg(name,jsonb_array_length(data)) from public.olv_rhcs_backup_parts where job_id=p_id and name not like 'collection.%'),'storageBytes',(select coalesce(sum((i->>'bytes')::bigint),0) from public.olv_rhcs_backup_parts p cross join lateral jsonb_array_elements(p.data) i where job_id=p_id and name='inventory')) into result;
  insert into public.olv_rhcs_backup_parts values(p_id,'manifest',result);
  update public.olv_rhcs_backup_jobs set summary=result where id=p_id;
  return result;
@@ -105,6 +106,6 @@ end; $$;
 revoke all on function olv_private.restore_rhcs_database(jsonb) from public,anon,authenticated;
 grant execute on function olv_private.restore_rhcs_database(jsonb) to service_role;
 create or replace function public.olv_rhcs_backup_restore_database(p_tables jsonb)
-returns jsonb language sql security invoker set search_path='' as $$ select olv_private.restore_rhcs_database(p_tables); $$;
+returns jsonb language sql security invoker set search_path='' set statement_timeout='60s' as $$ select olv_private.restore_rhcs_database(p_tables); $$;
 revoke all on function public.olv_rhcs_backup_restore_database(jsonb) from public,anon,authenticated;
 grant execute on function public.olv_rhcs_backup_restore_database(jsonb) to service_role;

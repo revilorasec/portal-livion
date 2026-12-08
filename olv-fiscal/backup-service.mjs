@@ -5,13 +5,13 @@ const fail=(message,status=400)=>{throw new AppError(status,'BACKUP',message);};
 const admin=ctx=>{if(!ctx.administrator||!allowed(ctx,'RHCS','exportar'))fail('Somente o administrador da RH Comércio pode gerar e recuperar o backup completo.',403);};
 const rpc=async(repo,name,body)=>(await repo.request('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(body)})).json();
 const getJob=async(repo,id,ctx)=>{admin(ctx);if(!/^[0-9a-f-]{36}$/i.test(id))fail('Identificador inválido.');const [job]=await(await repo.request('/rest/v1/olv_rhcs_backup_jobs?id=eq.'+id+'&select=*')).json();if(!job||job.actor!==ctx.user.email||Date.parse(job.expires_at)<Date.now())fail('O preparo deste backup expirou. Inicie um novo backup.',404);return job;};
-const getPart=async(repo,id,name)=>{if(!parts.includes(name))fail('Parte de backup inválida.');const [part]=await(await repo.request('/rest/v1/olv_rhcs_backup_parts?job_id=eq.'+id+'&name=eq.'+name+'&select=data')).json();if(!part)fail('O preparo deste backup não está mais disponível. Inicie outro backup.',410);return part.data;};
+const getPart=async(repo,id,name)=>{if(!parts.includes(name)&&!/^collection\.[A-Za-z_]+$/.test(name))fail('Parte de backup inválida.');const [part]=await(await repo.request('/rest/v1/olv_rhcs_backup_parts?job_id=eq.'+id+'&name=eq.'+name+'&select=data')).json();if(!part)fail('O preparo deste backup não está mais disponível. Inicie outro backup.',410);return part.data;};
 export function createBackupService(){
  return {
   async read(repo,path,params,ctx){
    admin(ctx);
    if(path==='/api/backups')return {jobs:await(await repo.request('/rest/v1/olv_rhcs_backup_jobs?select=id,created_at,status,summary&order=created_at.desc&limit=10')).json()};
-   const match=path.match(/^\/api\/backups\/([0-9a-f-]{36})\/parte\/([a-z_]+)$/i);if(!match)return undefined;
+   const match=path.match(/^\/api\/backups\/([0-9a-f-]{36})\/parte\/([a-z_.]+)$/i);if(!match)return undefined;
    await getJob(repo,match[1],ctx);return getPart(repo,match[1],match[2]);
   },
   async write(repo,path,req,bytes,context){

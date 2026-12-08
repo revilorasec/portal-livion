@@ -24,11 +24,9 @@ do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='
 
 do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.olv_rhcs_backup_jobs'::regclass and conname='olv_rhcs_backup_jobs_status_check') then alter table public.olv_rhcs_backup_jobs add constraint olv_rhcs_backup_jobs_status_check CHECK ((status = ANY (ARRAY['PREPARADO'::text, 'GERADO'::text, 'VERIFICADO'::text, 'FALHOU'::text]))); end if; end $constraint$;
 
-do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.olv_rhcs_backup_parts'::regclass and conname='olv_rhcs_backup_parts_job_id_fkey') then alter table public.olv_rhcs_backup_parts add constraint olv_rhcs_backup_parts_job_id_fkey FOREIGN KEY (job_id) REFERENCES olv_rhcs_backup_jobs(id) ON DELETE CASCADE; end if; end $constraint$;
 
 do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.olv_rhcs_backup_parts'::regclass and conname='olv_rhcs_backup_parts_pkey') then alter table public.olv_rhcs_backup_parts add constraint olv_rhcs_backup_parts_pkey PRIMARY KEY (job_id, name); end if; end $constraint$;
 
-do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.olv_rhcs_fiscal_actions'::regclass and conname='olv_rhcs_fiscal_actions_document_id_fkey') then alter table public.olv_rhcs_fiscal_actions add constraint olv_rhcs_fiscal_actions_document_id_fkey FOREIGN KEY (document_id) REFERENCES olv_rhcs_fiscal_documents(id); end if; end $constraint$;
 
 do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.olv_rhcs_fiscal_actions'::regclass and conname='olv_rhcs_fiscal_actions_document_id_kind_sequence_key') then alter table public.olv_rhcs_fiscal_actions add constraint olv_rhcs_fiscal_actions_document_id_kind_sequence_key UNIQUE (document_id, kind, sequence); end if; end $constraint$;
 
@@ -54,7 +52,6 @@ do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='
 
 do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.olv_rhcs_fiscal_documents'::regclass and conname='olv_rhcs_fiscal_documents_status_check') then alter table public.olv_rhcs_fiscal_documents add constraint olv_rhcs_fiscal_documents_status_check CHECK ((status = ANY (ARRAY['PREPARADO'::text, 'ASSINADO'::text, 'ENVIANDO'::text, 'PROCESSANDO'::text, 'AUTORIZADO'::text, 'REJEITADO'::text, 'INCERTO'::text, 'CANCELADO'::text]))); end if; end $constraint$;
 
-do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.olv_rhcs_fiscal_events'::regclass and conname='olv_rhcs_fiscal_events_document_id_fkey') then alter table public.olv_rhcs_fiscal_events add constraint olv_rhcs_fiscal_events_document_id_fkey FOREIGN KEY (document_id) REFERENCES olv_rhcs_fiscal_documents(id); end if; end $constraint$;
 
 do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.olv_rhcs_fiscal_events'::regclass and conname='olv_rhcs_fiscal_events_pkey') then alter table public.olv_rhcs_fiscal_events add constraint olv_rhcs_fiscal_events_pkey PRIMARY KEY (id); end if; end $constraint$;
 
@@ -80,6 +77,10 @@ do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='
 
 do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.portal_apps'::regclass and conname='portal_apps_pkey') then alter table public.portal_apps add constraint portal_apps_pkey PRIMARY KEY (key); end if; end $constraint$;
 
+do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.olv_rhcs_backup_parts'::regclass and conname='olv_rhcs_backup_parts_job_id_fkey') then alter table public.olv_rhcs_backup_parts add constraint olv_rhcs_backup_parts_job_id_fkey FOREIGN KEY (job_id) REFERENCES olv_rhcs_backup_jobs(id) ON DELETE CASCADE; end if; end $constraint$;
+do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.olv_rhcs_fiscal_actions'::regclass and conname='olv_rhcs_fiscal_actions_document_id_fkey') then alter table public.olv_rhcs_fiscal_actions add constraint olv_rhcs_fiscal_actions_document_id_fkey FOREIGN KEY (document_id) REFERENCES olv_rhcs_fiscal_documents(id); end if; end $constraint$;
+do $constraint$ begin if not exists(select 1 from pg_constraint where conrelid='public.olv_rhcs_fiscal_events'::regclass and conname='olv_rhcs_fiscal_events_document_id_fkey') then alter table public.olv_rhcs_fiscal_events add constraint olv_rhcs_fiscal_events_document_id_fkey FOREIGN KEY (document_id) REFERENCES olv_rhcs_fiscal_documents(id); end if; end $constraint$;
+
 CREATE OR REPLACE FUNCTION olv_private.restore_nfse_transport(p_value jsonb)
  RETURNS void
  LANGUAGE plpgsql
@@ -94,8 +95,7 @@ begin
  select id into identifier from vault.secrets where name='olv_rhcs_nfse_transport';
  if found then perform vault.update_secret(identifier,p_value::text,'olv_rhcs_nfse_transport','Conector RHCS restaurado de backup');
  else perform vault.create_secret(p_value::text,'olv_rhcs_nfse_transport','Conector RHCS restaurado de backup'); end if;
-end; $function$
-
+end; $function$;
 revoke all on function olv_private.restore_nfse_transport(jsonb) from public,anon,authenticated;
 grant execute on function olv_private.restore_nfse_transport(jsonb) to service_role;
 
@@ -126,8 +126,7 @@ begin
  if exists(select 1 from jsonb_array_elements(p_tables->'catalog') r where r->>'key'<>'olv-fiscal') then raise exception 'BACKUP_CATALOG'; end if;
  insert into public.portal_apps select * from jsonb_populate_recordset(null::public.portal_apps,p_tables->'catalog') on conflict(key) do nothing;
  return jsonb_build_object('ok',true,'collections',(select count(*) from public.olv_rhcs_hml_collections),'documents',(select count(*) from public.olv_rhcs_fiscal_documents));
-end; $function$
-
+end; $function$;
 revoke all on function olv_private.restore_rhcs_database(jsonb) from public,anon,authenticated;
 grant execute on function olv_private.restore_rhcs_database(jsonb) to service_role;
 
@@ -135,6 +134,7 @@ CREATE OR REPLACE FUNCTION public.olv_rhcs_backup_capture(p_id uuid, p_actor tex
  RETURNS jsonb
  LANGUAGE plpgsql
  SET search_path TO ''
+ SET statement_timeout TO '45s'
 AS $function$
 declare result jsonb;
 begin
@@ -150,7 +150,8 @@ begin
  insert into public.olv_rhcs_backup_jobs(id,actor,header,credential_frame,source_hash) values(p_id,p_actor,p_header,p_credential_frame,p_source_hash);
  -- All seven source queries below share this INSERT's MVCC snapshot.
  insert into public.olv_rhcs_backup_parts(job_id,name,data)
- select p_id,'collections',coalesce(jsonb_agg(to_jsonb(t) order by t.key),'[]') from public.olv_rhcs_hml_collections t
+ select p_id,'collections',coalesce(jsonb_agg(to_jsonb(t)-'data' order by t.key),'[]') from public.olv_rhcs_hml_collections t
+ union all select p_id,'collection.'||t.key,t.data from public.olv_rhcs_hml_collections t
  union all select p_id,'fiscal_sequences',coalesce(jsonb_agg(to_jsonb(t)),'[]') from public.olv_rhcs_fiscal_sequences t
  union all select p_id,'fiscal_documents',coalesce(jsonb_agg(to_jsonb(t)),'[]') from public.olv_rhcs_fiscal_documents t
  union all select p_id,'fiscal_actions',coalesce(jsonb_agg(to_jsonb(t)),'[]') from public.olv_rhcs_fiscal_actions t
@@ -158,12 +159,11 @@ begin
  union all select p_id,'audit',coalesce(jsonb_agg(to_jsonb(t)),'[]') from public.olv_rhcs_hml_audit t
  union all select p_id,'catalog',coalesce(jsonb_agg(to_jsonb(t)),'[]') from public.portal_apps t where t.key='olv-fiscal'
  union all select p_id,'inventory',coalesce(jsonb_agg(jsonb_build_object('name',t.name,'bytes',(t.metadata->>'size')::bigint,'mime',t.metadata->>'mimetype','etag',t.metadata->>'eTag','updated_at',t.updated_at) order by t.name),'[]') from storage.objects t where bucket_id='olv-rhcs-hml';
- select jsonb_build_object('company','RHCS','cnpj','18979018000142','schemaVersion',1,'id',p_id,'createdAt',now(),'sourceHash',p_source_hash,'parts',(select jsonb_object_agg(name,jsonb_array_length(data)) from public.olv_rhcs_backup_parts where job_id=p_id),'storageBytes',(select coalesce(sum((i->>'bytes')::bigint),0) from public.olv_rhcs_backup_parts p cross join lateral jsonb_array_elements(p.data) i where job_id=p_id and name='inventory')) into result;
+ select jsonb_build_object('company','RHCS','cnpj','18979018000142','schemaVersion',1,'id',p_id,'createdAt',now(),'sourceHash',p_source_hash,'parts',(select jsonb_object_agg(name,jsonb_array_length(data)) from public.olv_rhcs_backup_parts where job_id=p_id and name not like 'collection.%'),'storageBytes',(select coalesce(sum((i->>'bytes')::bigint),0) from public.olv_rhcs_backup_parts p cross join lateral jsonb_array_elements(p.data) i where job_id=p_id and name='inventory')) into result;
  insert into public.olv_rhcs_backup_parts values(p_id,'manifest',result);
  update public.olv_rhcs_backup_jobs set summary=result where id=p_id;
  return result;
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_backup_capture(uuid,text,jsonb,text,text) from public,anon,authenticated;
 grant execute on function olv_rhcs_backup_capture(uuid,text,jsonb,text,text) to service_role;
 
@@ -178,8 +178,7 @@ begin
  if p_value->'certificate' is not null and p_value->'certificate'<>'null'::jsonb then perform public.olv_rhcs_hml_cert_set(p_value->'certificate'); end if;
  perform olv_private.restore_nfse_transport(p_value->'transport');
  return jsonb_build_object('ok',true);
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_backup_restore_credentials(jsonb) from public,anon,authenticated;
 grant execute on function olv_rhcs_backup_restore_credentials(jsonb) to service_role;
 
@@ -187,8 +186,8 @@ CREATE OR REPLACE FUNCTION public.olv_rhcs_backup_restore_database(p_tables json
  RETURNS jsonb
  LANGUAGE sql
  SET search_path TO ''
-AS $function$ select olv_private.restore_rhcs_database(p_tables); $function$
-
+ SET statement_timeout TO '60s'
+AS $function$ select olv_private.restore_rhcs_database(p_tables); $function$;
 revoke all on function olv_rhcs_backup_restore_database(jsonb) from public,anon,authenticated;
 grant execute on function olv_rhcs_backup_restore_database(jsonb) to service_role;
 
@@ -217,8 +216,7 @@ begin
  end if;
  insert into public.olv_rhcs_fiscal_actions(document_id,kind,sequence,request_id,payload_hash,text,actor) values(doc.id,p_kind,seq,p_request_id,p_payload_hash,p_text,p_actor) returning * into event;
  return to_jsonb(event);
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_fiscal_action_reserve(uuid,text,uuid,text,text,text) from public,anon,authenticated;
 grant execute on function olv_rhcs_fiscal_action_reserve(uuid,text,uuid,text,text,text) to service_role;
 
@@ -239,8 +237,7 @@ begin
  if event.status='AUTORIZADO' and event.kind='CANCELAMENTO' then update public.olv_rhcs_fiscal_documents set status='CANCELADO',updated_at=now(),version=version+1 where id=event.document_id and status='AUTORIZADO';end if;
  insert into public.olv_rhcs_fiscal_events(document_id,actor,action,data) values(event.document_id,p_actor,event.kind,jsonb_build_object('event_id',event.id,'sequence',event.sequence,'status',event.status,'protocol',event.protocol));
  return to_jsonb(event);
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_fiscal_action_update(uuid,bigint,jsonb,text) from public,anon,authenticated;
 grant execute on function olv_rhcs_fiscal_action_update(uuid,bigint,jsonb,text) to service_role;
 
@@ -269,8 +266,7 @@ begin
    values(doc.id,event->>'kind',(event->>'sequence')::integer,gen_random_uuid(),event->>'payload_hash',event->>'text',p_actor,'AUTORIZADO',event->>'signed_xml',event->>'response_xml',event->>'protocol',(event->>'created_at')::timestamptz) on conflict(document_id,kind,sequence) do nothing;
  end loop;
  return to_jsonb(doc);
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_fiscal_history_import(text,text,bigint,integer,timestamp with time zone,text,text,text,text,jsonb,text,jsonb,text) from public,anon,authenticated;
 grant execute on function olv_rhcs_fiscal_history_import(text,text,bigint,integer,timestamp with time zone,text,text,text,text,jsonb,text,jsonb,text) to service_role;
 
@@ -292,8 +288,7 @@ begin
   select coalesce(jsonb_agg(r),'[]') into returns_data from public.olv_rhcs_hml_collections c cross join jsonb_array_elements(c.data) r where c.key='SICNOVO_DEVITENS' and coalesce(r->>'numnfe_devolucao','')<>label and coalesce(r->>'chave_devolucao','')<>p_doc->>'access_key';
   update public.olv_rhcs_hml_collections set data=returns_data,revision=revision+1,updated_at=now() where key='SICNOVO_DEVITENS';
  end if;
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_fiscal_history_sync(jsonb) from public,anon,authenticated;
 grant execute on function olv_rhcs_fiscal_history_sync(jsonb) to service_role;
 
@@ -358,8 +353,7 @@ begin
  into drafts from jsonb_array_elements(drafts) d;
  update public.olv_rhcs_hml_collections set data=drafts,revision=revision+1,updated_at=now() where key=draft_key;
  return new;
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_fiscal_ledger() from public,anon,authenticated;
 grant execute on function olv_rhcs_fiscal_ledger() to service_role;
 
@@ -390,8 +384,7 @@ begin
  insert into public.olv_rhcs_fiscal_documents(kind,environment,series,number,source_id,payload,payload_hash,actor) values(p_kind,p_environment,p_series,n,p_source_id,p_payload,p_payload_hash,p_actor) returning * into doc;
  insert into public.olv_rhcs_fiscal_events(document_id,actor,action,data) values(doc.id,p_actor,'RESERVADO',jsonb_build_object('environment',p_environment,'series',p_series,'number',n));
  return to_jsonb(doc);
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_fiscal_reserve(text,smallint,integer,text,jsonb,text,text,bigint) from public,anon,authenticated;
 grant execute on function olv_rhcs_fiscal_reserve(text,smallint,integer,text,jsonb,text,text,bigint) to service_role;
 
@@ -411,8 +404,7 @@ begin
   end loop;
  end if;
  return new;
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_fiscal_send_guard() from public,anon,authenticated;
 grant execute on function olv_rhcs_fiscal_send_guard() to service_role;
 
@@ -433,8 +425,7 @@ begin
     and f.source_id=previous->>'id' and f.kind=case when new.key='webDrafts' then 'NFE' else 'NFSE' end and f.status=candidate->>'status') then raise exception 'FISCAL_LOCKED'; end if;
  end loop;
  return new;
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_fiscal_source_guard() from public,anon,authenticated;
 grant execute on function olv_rhcs_fiscal_source_guard() to service_role;
 
@@ -457,8 +448,7 @@ begin
   version=version+1,updated_at=now() where id=p_id returning * into doc;
  insert into public.olv_rhcs_fiscal_events(document_id,actor,action,data) values(doc.id,p_actor,doc.status,jsonb_build_object('version',doc.version,'protocol',doc.protocol,'error',doc.last_error));
  return to_jsonb(doc);
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_fiscal_update(uuid,bigint,jsonb,text) from public,anon,authenticated;
 grant execute on function olv_rhcs_fiscal_update(uuid,bigint,jsonb,text) to service_role;
 
@@ -476,8 +466,7 @@ begin
   select decrypted_secret::jsonb into value from vault.decrypted_secrets where name='olv_rhcs_hml_a1';
   if p_metadata_only then return value->'metadata'; end if;
   return value;
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_hml_cert_get(boolean) from public,anon,authenticated;
 grant execute on function olv_rhcs_hml_cert_get(boolean) to service_role;
 
@@ -506,8 +495,7 @@ begin
     perform vault.create_secret(p_value::text,'olv_rhcs_hml_a1','A1 RH Comércio: homologação OLV Web');
   end if;
   return p_value->'metadata';
-end; $function$
-
+end; $function$;
 revoke all on function olv_rhcs_hml_cert_set(jsonb) from public,anon,authenticated;
 grant execute on function olv_rhcs_hml_cert_set(jsonb) to service_role;
 
@@ -554,8 +542,7 @@ begin
     values(p_request_id,p_actor,p_fingerprint,p_action,changed,p_result);
   return jsonb_build_object('ok',true,'replayed',false,'result',p_result);
 end;
-$function$
-
+$function$;
 revoke all on function olv_rhcs_hml_commit(jsonb,text,uuid,text,text,jsonb) from public,anon,authenticated;
 grant execute on function olv_rhcs_hml_commit(jsonb,text,uuid,text,text,jsonb) to service_role;
 
@@ -598,8 +585,7 @@ begin
     values(p_request_id,p_actor,p_fingerprint,p_action,changed);
   return jsonb_build_object('ok',true,'replayed',false);
 end;
-$function$
-
+$function$;
 revoke all on function olv_rhcs_hml_commit(jsonb,text,uuid,text,text) from public,anon,authenticated;
 grant execute on function olv_rhcs_hml_commit(jsonb,text,uuid,text,text) to service_role;
 
@@ -608,8 +594,7 @@ CREATE OR REPLACE FUNCTION public.olv_rhcs_nfse_transport_get(p_metadata_only bo
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$ declare config jsonb; begin if coalesce(auth.role(),'')<>'service_role' then raise exception 'FORBIDDEN'; end if; select decrypted_secret::jsonb into config from vault.decrypted_secrets where name='olv_rhcs_nfse_transport' limit 1; if p_metadata_only then return jsonb_build_object('configured',coalesce(config->>'url','')<>'' and coalesce(config->>'secret','')<>''); end if; return config; end; $function$
-
+AS $function$ declare config jsonb; begin if coalesce(auth.role(),'')<>'service_role' then raise exception 'FORBIDDEN'; end if; select decrypted_secret::jsonb into config from vault.decrypted_secrets where name='olv_rhcs_nfse_transport' limit 1; if p_metadata_only then return jsonb_build_object('configured',coalesce(config->>'url','')<>'' and coalesce(config->>'secret','')<>''); end if; return config; end; $function$;
 revoke all on function olv_rhcs_nfse_transport_get(boolean) from public,anon,authenticated;
 grant execute on function olv_rhcs_nfse_transport_get(boolean) to service_role;
 

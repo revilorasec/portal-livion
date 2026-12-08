@@ -115,6 +115,7 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
      {...base,destinatario:'NFSE EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL',documento:digits(recipient.cnpj),descricao:'TESTE DE INTEGRACAO EM HOMOLOGACAO - SEM VALOR FISCAL',codigoServico:body.codigoServico||'140101',valor:1,percentualSimples:6,regimeApuracao:'1',retencaoISS:'1'};
     data[key].push(draft);return {id};
    },stage);
+   if(body.previewOnly===true)return {id:source.id,kind,onlyHomologation:true};
    return emit(repo,{kind,source_id:source.id,environment:2},context);
   }
   if(path==='/api/fiscal/emitir')return emit(repo,body,context);

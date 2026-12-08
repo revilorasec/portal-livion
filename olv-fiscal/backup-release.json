@@ -60,13 +60,13 @@
     },
     {
       "path": "olv-fiscal/backup-service.mjs",
-      "bytes": 4785,
-      "sha256": "dbe573cc66d9d51dc056bede52de2ea8a1b20cdc9072651d8adb72e393a9103f"
+      "bytes": 4826,
+      "sha256": "b9f466b33891d0fde72f06abb56e44c6aff56ba6cbc60a87c00460419ecdc0bf"
     },
     {
       "path": "olv-fiscal/backup-ui.js",
-      "bytes": 10119,
-      "sha256": "f37308d6579dfb95ff0de51b3144e7008798bc7c07b01186f4f44ea3738dc9a8"
+      "bytes": 10258,
+      "sha256": "dbe8eb4da5a925fc5a569ac5e086c8492ba34afdd5b9e3e09e3a0550177a0026"
     },
     {
       "path": "olv-fiscal/backup-verify.mjs",
@@ -130,13 +130,13 @@
     },
     {
       "path": "olv-fiscal/fiscal-service.mjs",
-      "bytes": 16028,
-      "sha256": "3d23619fee2f94acfaf5606b4b81cac358dbb887543704bebc04e6bab159dc3f"
+      "bytes": 16108,
+      "sha256": "91bd607045770c95cf0c4d0c4ad54c1835196a9d7278b58dee28f16c4a4ad686"
     },
     {
       "path": "olv-fiscal/fiscal-ui.js",
-      "bytes": 20761,
-      "sha256": "152f2ba09ac01e6f199bf61d5514667a58ed5496fc500966a555f3fff71cf29c"
+      "bytes": 21993,
+      "sha256": "87ad501896a890141bdd0552d38f101309c5f1e53c63e1e8a9796474e192d921"
     },
     {
       "path": "olv-fiscal/fiscal-wire.mjs",
@@ -160,8 +160,8 @@
     },
     {
       "path": "olv-fiscal/index.html",
-      "bytes": 7144,
-      "sha256": "253d6f7f81605073022e0da816c582a58c5c8980d0e9e2f2616d9f30ca44b43b"
+      "bytes": 7148,
+      "sha256": "846f77976fd533b38ec93a96822b9a8579af9b4b9686b9b1ef05d483994d380a"
     },
     {
       "path": "olv-fiscal/nfse-node/README.md",
@@ -290,8 +290,8 @@
     },
     {
       "path": "supabase/olv-fiscal-backup.sql",
-      "bytes": 10824,
-      "sha256": "90f3f3eda72cb01560138ef45e5b2c65761c46993ef6a317464467624518d7e1"
+      "bytes": 11010,
+      "sha256": "e9e0e45dbc76dabbce357fa10a3f5e44dad00dd07bfab338e5f54308f035ac0b"
     },
     {
       "path": "supabase/olv-fiscal-emission.sql",
@@ -315,8 +315,8 @@
     },
     {
       "path": "supabase/olv-fiscal-recovery-schema.sql",
-      "bytes": 56857,
-      "sha256": "ef934b4efab60b907aaaa3b5771f88bc756575e7689834196ed05cee7fa64f1e"
+      "bytes": 57052,
+      "sha256": "6a86d3a79182c9871bbd0c4022225e9bb1555a9a6949390f1fb1f83404b26553"
     },
     {
       "path": "supabase/olv-fiscal-rhcs-hml-certificate.sql",
