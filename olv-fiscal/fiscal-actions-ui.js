@@ -11,7 +11,7 @@
  }
  document.addEventListener('click',event=>{const button=event.target.closest('[data-fiscal-events]');if(button)openEvents(button.dataset.fiscalEvents).catch(error=>alert(error.message));});
  window.olvFiscalEvents=id=>openEvents(id).catch(error=>alert(error.message));
- async function nativeEvents(id,cancel=false){const note=await api('/api/nota/saida/'+id);if(!note.fiscal_document_id)throw Error('Esta nota pertence ao histórico Windows. Para ela, registre o evento pelo sistema Windows.');await openEvents(note.fiscal_document_id);if(cancel){const select=document.getElementById('fiscalEventKind');if(select){select.value='CANCELAMENTO';select.dispatchEvent(new Event('change'));}}}
+ async function nativeEvents(id,cancel=false){const note=await api('/api/nota/saida/'+id);const document=note.fiscal_document_id?{id:note.fiscal_document_id}:await apiPost('/api/fiscal/historico/'+id+'/vincular',{});await openEvents(document.id);if(cancel){const select=document.getElementById('fiscalEventKind');if(select){select.value='CANCELAMENTO';select.dispatchEvent(new Event('change'));}}}
  window.abrirCartaCorrecao=id=>nativeEvents(id).catch(error=>alert(error.message));
  window.abrirCancelamentoNFe=id=>nativeEvents(id,true).catch(error=>alert(error.message));
 })();

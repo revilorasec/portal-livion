@@ -9,6 +9,7 @@ declare
 begin
  if new.environment<>1 or new.status not in('AUTORIZADO','CANCELADO') then return new; end if;
  if tg_op='UPDATE' and old.status=new.status then return new; end if;
+ if new.payload->>'origin'='WINDOWS' then perform public.olv_rhcs_fiscal_history_sync(to_jsonb(new));return new;end if;
  draft_key:=case when new.kind='NFE' then 'webDrafts' else 'serviceDrafts' end;
  perform key from public.olv_rhcs_hml_collections where key=any(array['GNFE','PRODUTOSNFE','SICNOVO_DEVITENS',draft_key]) order by key for update;
  select data into drafts from public.olv_rhcs_hml_collections where key=draft_key;

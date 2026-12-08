@@ -30,7 +30,7 @@ export function createGateway({secret,cnpj,now=Date.now,forward=forwardOfficial}
   let data;try{data=JSON.parse(raw);}catch{return reply(400,{error:'JSON'});}
   if(![1,2].includes(data.environment)||typeof data.path!=='string'||typeof data.body!=='string')return reply(400,{error:'REQUEST'});
   const service=data.service||'sefin';
-  const valid=service==='sefin'&&(data.method==='POST'&&data.path==='/nfse'||data.method==='GET'&&/^(?:\/dps\/\d{42}|\/nfse\/\d{50})$/.test(data.path))||service==='parametrizacao'&&data.method==='GET'&&/^(?:\/\d{7}\/convenio|\/\d{7}\/\d{2}\.\d{2}\.\d{2}\.\d{3}\/\d{4}-\d{2}-\d{2}\/aliquota)$/.test(data.path);
+  const valid=service==='sefin'&&(data.method==='POST'&&data.path==='/nfse'||data.method==='GET'&&/^(?:\/dps\/\d{42}|\/nfse\/[A-Z0-9]{50})$/.test(data.path))||service==='parametrizacao'&&data.method==='GET'&&/^(?:\/\d{7}\/convenio|\/\d{7}\/\d{2}\.\d{2}\.\d{2}\.\d{3}\/\d{4}-\d{2}-\d{2}\/aliquota)$/.test(data.path);
   if(!valid||data.method==='GET'&&data.body)return reply(400,{error:'SCOPE'});
   try{const certificate=new X509Certificate(data.certificate.certPem),privateKey=createPrivateKey(data.certificate.privateKeyPem);
    if(!certificate.subject.includes(cnpj)||!certificate.checkPrivateKey(privateKey)||Date.parse(certificate.validTo)<=now()||Date.parse(certificate.validFrom)>now())return reply(403,{error:'CERTIFICATE'});

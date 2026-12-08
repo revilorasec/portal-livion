@@ -72,9 +72,9 @@ export function buildNFe({payload,issuer,number,series,environment,cnf,issuedAt,
   const xml='<?xml version="1.0" encoding="UTF-8"?><NFe xmlns="'+NFE_NS+'"><infNFe versao="4.00" Id="NFe'+key+'"><ide>'+ide+'</ide><emit>'+emit+'</emit><dest>'+dest+'</dest>'+products+'<total><ICMSTot>'+totals+'</ICMSTot></total><transp>'+transp+'</transp>'+payment+(payload.infcpl?'<infAdic>'+tag('infCpl',text(payload.infcpl).slice(0,5000))+'</infAdic>':'')+'</infNFe></NFe>';
   return {xml,key,total:money(total),number,series:String(series),environment:env};
 }
-export function buildDPS({payload,issuer,number,series,environment,issuedAt,schemaVersion='1.01'}){
-  const cnpj=digits(issuer.cnpj),municipality=pattern(issuer.codmun,/^\d{7}$/,'Município do prestador'),env=String(environment),hml=env==='2'&&schemaVersion==='1.01';
-  if(!['1.00','1.01'].includes(schemaVersion))fail('Versão da DPS inválida.');
+export function buildDPS({payload,issuer,number,series,environment,issuedAt,schemaVersion=Number(environment)===2?'1.02':'1.01'}){
+  const cnpj=digits(issuer.cnpj),municipality=pattern(issuer.codmun,/^\d{7}$/,'Município do prestador'),env=String(environment),hml=env==='2'&&schemaVersion!=='1.00';
+  if(!['1.00','1.01','1.02'].includes(schemaVersion))fail('Versão da DPS inválida.');
   if(!validCNPJ(cnpj)||!['1','2'].includes(env))fail('Emitente ou ambiente da DPS inválido.');
   const serie=pattern(String(series),/^\d{1,5}$/,'Série da DPS');if(Number(serie)<1||Number(serie)>49999)fail('Use uma série de DPS própria da integração (1 a 49999).');
   const num=pattern(String(number),/^[1-9]\d{0,14}$/,'Número da DPS'),id='DPS'+municipality+'2'+cnpj+serie.padStart(5,'0')+num.padStart(15,'0');

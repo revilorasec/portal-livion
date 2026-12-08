@@ -29,6 +29,7 @@ export class RhcsRepository {
     this.pending.set(key,promise);try{return await promise;}finally{this.pending.delete(key);}
   }
   async data(key){return (await this.get(key)).data;}
+  async fiscalImportHistory(body){return (await this.request('/rest/v1/rpc/olv_rhcs_fiscal_history_import',{method:'POST',body:JSON.stringify(body)})).json();}
   async fiscalReserve(body){return (await this.request('/rest/v1/rpc/olv_rhcs_fiscal_reserve',{method:'POST',body:JSON.stringify(body)})).json();}
   async fiscalUpdate(doc,patch,actor){return (await this.request('/rest/v1/rpc/olv_rhcs_fiscal_update',{method:'POST',body:JSON.stringify({p_id:doc.id,p_version:doc.version,p_patch:patch,p_actor:actor})})).json();}
   async fiscalGet(id){if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(400,'FISCAL_ID','Documento inválido.');const [doc]=await (await this.request('/rest/v1/olv_rhcs_fiscal_documents?id=eq.'+id+'&select=*')).json();if(!doc)throw new AppError(404,'FISCAL_NOT_FOUND','Documento fiscal não encontrado.');return doc;}

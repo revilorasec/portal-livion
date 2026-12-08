@@ -52,3 +52,47 @@ revoke all on function public.olv_rhcs_fiscal_action_reserve(uuid,text,uuid,text
 revoke all on function public.olv_rhcs_fiscal_action_update(uuid,bigint,jsonb,text) from public,anon,authenticated;
 grant execute on function public.olv_rhcs_fiscal_action_reserve(uuid,text,uuid,text,text,text) to service_role;
 grant execute on function public.olv_rhcs_fiscal_action_update(uuid,bigint,jsonb,text) to service_role;
+
+create or replace function public.olv_rhcs_fiscal_history_sync(p_doc jsonb)
+returns void language plpgsql security invoker set search_path='' as $$
+declare notes jsonb; returns_data jsonb; matched jsonb; old_id text:=replace(p_doc->>'source_id','WINDOWS:',''); label text;
+begin
+ if p_doc->>'environment'<>'1' or p_doc->>'kind'<>'NFE' or p_doc->'payload'->>'origin'<>'WINDOWS' or p_doc->>'status' not in('AUTORIZADO','CANCELADO') then raise exception 'INVALID_HISTORICAL_DOCUMENT'; end if;
+ perform key from public.olv_rhcs_hml_collections where key in('GNFE','SICNOVO_DEVITENS') order by key for update;
+ select data into notes from public.olv_rhcs_hml_collections where key='GNFE';
+ select n into matched from jsonb_array_elements(notes) n where n->>'id_nfe'=old_id and n->>'chave'=p_doc->>'access_key';
+ if matched is null then raise exception 'HISTORY_SOURCE_MISMATCH'; end if;label:=matched->>'numnfe';
+ select jsonb_agg(case when n->>'id_nfe'=old_id then n||jsonb_build_object('doc_web_id',p_doc->>'id')||case when p_doc->>'status'='CANCELADO' then jsonb_build_object('situacao','Cancelada') else '{}'::jsonb end else n end) into notes from jsonb_array_elements(notes) n;
+ update public.olv_rhcs_hml_collections set data=notes,revision=revision+1,updated_at=now() where key='GNFE';
+ if p_doc->>'status'='CANCELADO' then
+  select coalesce(jsonb_agg(r),'[]') into returns_data from public.olv_rhcs_hml_collections c cross join jsonb_array_elements(c.data) r where c.key='SICNOVO_DEVITENS' and coalesce(r->>'numnfe_devolucao','')<>label and coalesce(r->>'chave_devolucao','')<>p_doc->>'access_key';
+  update public.olv_rhcs_hml_collections set data=returns_data,revision=revision+1,updated_at=now() where key='SICNOVO_DEVITENS';
+ end if;
+end; $$;
+revoke all on function public.olv_rhcs_fiscal_history_sync(jsonb) from public,anon,authenticated;
+grant execute on function public.olv_rhcs_fiscal_history_sync(jsonb) to service_role;
+create or replace function public.olv_rhcs_fiscal_history_import(p_source_id text,p_access_key text,p_number bigint,p_series integer,p_issued_at timestamptz,p_status text,p_protocol text,p_signed_xml text,p_response_xml text,p_payload jsonb,p_payload_hash text,p_events jsonb,p_actor text)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare doc public.olv_rhcs_fiscal_documents%rowtype; original jsonb; expected text; event jsonb;
+begin
+ if p_source_id!~'^WINDOWS:[0-9]+$' or p_access_key!~'^[0-9]{44}$' or p_status not in('AUTORIZADO','CANCELADO') or p_protocol!~'^[0-9]{10,20}$' or p_payload->>'origin'<>'WINDOWS' or length(p_actor) not between 1 and 320 or length(p_payload_hash)<>64 or length(p_signed_xml)>2000000 or p_signed_xml~*'<!DOCTYPE|<!ENTITY' or jsonb_typeof(p_events)<>'array' or jsonb_array_length(p_events)>21 then raise exception 'INVALID_HISTORICAL_DOCUMENT'; end if;
+ select regexp_replace(data->0->>'cnpj','[^0-9]','','g') into expected from public.olv_rhcs_hml_collections where key='DADOSEMPRESA';
+ if substring(p_access_key from 7 for 14)<>expected or regexp_replace(p_payload->'issuer'->>'cnpj','[^0-9]','','g')<>expected then raise exception 'INVALID_FISCAL_COMPANY';end if;
+ select n into original from public.olv_rhcs_hml_collections c cross join jsonb_array_elements(c.data) n where c.key='GNFE' and n->>'id_nfe'=replace(p_source_id,'WINDOWS:','') and n->>'chave'=p_access_key;
+ if original is null or split_part(original->>'numnfe','/',1)::bigint<>p_number or substring(p_access_key from 23 for 3)::integer<>p_series or substring(p_access_key from 26 for 9)::bigint<>p_number then raise exception 'HISTORY_SOURCE_MISMATCH';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_access_key,2));
+ select * into doc from public.olv_rhcs_fiscal_documents where kind='NFE' and environment=1 and access_key=p_access_key for update;
+ if not found then
+  insert into public.olv_rhcs_fiscal_documents(kind,environment,series,number,source_id,payload,payload_hash,actor,status,issued_at,access_key,protocol,signed_xml,response_xml)
+   values('NFE',1,p_series,p_number,p_source_id,p_payload,p_payload_hash,p_actor,p_status,p_issued_at,p_access_key,p_protocol,p_signed_xml,p_response_xml) returning * into doc;
+  insert into public.olv_rhcs_fiscal_events(document_id,actor,action,data) values(doc.id,p_actor,'VINCULADO_HISTORICO_WINDOWS',jsonb_build_object('key',p_access_key));
+ end if;
+ for event in select value from jsonb_array_elements(p_events) loop
+  if event->>'kind' not in('CCE','CANCELAMENTO') or (event->>'sequence')::integer not between 1 and 20 or event->>'protocol'!~'^[0-9]{10,20}$' or length(event->>'payload_hash')<>64 then raise exception 'INVALID_HISTORICAL_EVENT';end if;
+  insert into public.olv_rhcs_fiscal_actions(document_id,kind,sequence,request_id,payload_hash,text,actor,status,signed_xml,response_xml,protocol,created_at)
+   values(doc.id,event->>'kind',(event->>'sequence')::integer,gen_random_uuid(),event->>'payload_hash',event->>'text',p_actor,'AUTORIZADO',event->>'signed_xml',event->>'response_xml',event->>'protocol',(event->>'created_at')::timestamptz) on conflict(document_id,kind,sequence) do nothing;
+ end loop;
+ return to_jsonb(doc);
+end; $$;
+revoke all on function public.olv_rhcs_fiscal_history_import(text,text,bigint,integer,timestamptz,text,text,text,text,jsonb,text,jsonb,text) from public,anon,authenticated;
+grant execute on function public.olv_rhcs_fiscal_history_import(text,text,bigint,integer,timestamptz,text,text,text,text,jsonb,text,jsonb,text) to service_role;

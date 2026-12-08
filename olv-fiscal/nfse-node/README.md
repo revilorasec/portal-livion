@@ -16,4 +16,4 @@ Validação local: `node --test tests/olv-fiscal-nfse-transport.test.mjs` na rai
 
 Referências técnicas: [Deno/IIS mTLS](https://github.com/denoland/deno/issues/32245), [limitação de renegociação rustls](https://docs.rs/rustls/latest/rustls/manual/_02_tls_vulnerabilities/index.html), [endereços oficiais](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/apis-prod-restrita-e-producao).
 
-Verificação em 07/12/2026: conexão TLS confirmada. O convênio de Santa Rita do Sapucaí está ativo em produção e não ativo em homologação. A DPS de teste permanece rejeitada com E1235; não há autorização de NFS-e em homologação nem liberação de NFS-e real. A NF-e foi autorizada, corrigida e cancelada em homologação na SEFAZ-MG.
+Verificação em 07/12/2026: conexão TLS confirmada. O convênio de Santa Rita do Sapucaí está ativo em produção e não ativo em homologação. A DPS de teste nº 2 / série 100 foi autorizada em homologação com o leiaute 1.02 e chave alfanumérica. A emissão real de NFS-e foi liberada após essa autorização; a produção atual conserva o leiaute 1.01 durante a convivência oficial. A NF-e foi autorizada, corrigida e cancelada em homologação na SEFAZ-MG.

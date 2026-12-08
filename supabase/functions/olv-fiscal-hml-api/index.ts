@@ -1,3 +1,4 @@
+import {createFiscalHistory} from '../../../olv-fiscal/fiscal-history.mjs';
 import { createHandler } from '../../../olv-fiscal/handler.mjs';
 import { createWindowsHandler } from '../../../olv-fiscal/windows-handler.mjs';
 import { RhcsRepository } from '../../../olv-fiscal/rhcs-repository.mjs';
@@ -39,7 +40,7 @@ const createClient=(options:unknown)=>Deno.createHttpClient(options as Deno.Crea
 const buildXML=(value:unknown)=>new XMLBuilder({ignoreAttributes:false,format:false,suppressEmptyNode:false}).build(value);
 const getNFSeConfig=async(metadataOnly:boolean)=>{const repo=new RhcsRepository(url,key);return (await repo.request('/rest/v1/rpc/olv_rhcs_nfse_transport_get',{method:'POST',body:JSON.stringify({p_metadata_only:metadataOnly})})).json();};
 const wire=createFiscalWire({createClient,parseXML,buildXML,nfseTransport:createNFSeTransport({getConfig:()=>getNFSeConfig(false)})});
-const fiscal=createFiscalService({SignedXml,wire,fiscalActions:createFiscalActions({SignedXml,wire,parseXML,buildXML,pdfGenerator:createFiscalActionPDF(PDFLib)}),nfseTransportReady:async()=>!!(await getNFSeConfig(true))?.configured,pdfGenerator:createFiscalPDF(PDFLib,bwip,parseXML),migrateDocuments:createDocumentMigration({readZip:(bytes:Uint8Array)=>JSZip.loadAsync(bytes)})});
+const fiscal=createFiscalService({SignedXml,wire,fiscalHistory:createFiscalHistory({wire,parseXML}),fiscalActions:createFiscalActions({SignedXml,wire,parseXML,buildXML,pdfGenerator:createFiscalActionPDF(PDFLib)}),nfseTransportReady:async()=>!!(await getNFSeConfig(true))?.configured,pdfGenerator:createFiscalPDF(PDFLib,bwip,parseXML),migrateDocuments:createDocumentMigration({readZip:(bytes:Uint8Array)=>JSZip.loadAsync(bytes)})});
 const extensions=createExtensions({parseXML,forge,readWorkbook,fiscal,testSefaz:createSefazStatus({parseXML,createClient})});
 const windows=createWindowsHandler({contextProvider,repositoryFactory:()=>new RhcsRepository(url,key),pdfGenerator:createDraftPDF(PDFLib),...extensions});
 const legacy=createHandler({contextProvider});
