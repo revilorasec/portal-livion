@@ -24,7 +24,7 @@ export function createWindowsHandler({contextProvider,repositoryFactory,pdfGener
       if(/\/transmitir$|\/cancelar$|\/cce$/.test(path)&&!path.startsWith('/api/romaneio/'))throw new AppError(423,'FISCAL_NOT_CONFIGURED','Use o menu Emissão fiscal para transmitir notas e registrar eventos. Para notas antigas emitidas pelo Windows, registre os eventos no Windows.');
       const repo=repositoryFactory();
       if(req.method==='GET'){
-        const download=path.match(/^\/api\/(?:arquivo|arquivo-autorizado|historico-erp\/arquivo)\/(xml|pdf)\/(\d{44})$/);
+        const download=path.match(/^\/api\/(?:arquivo|arquivo-autorizado)\/(xml|pdf)\/(\d{44})$/);
         if(download){const info=await documentInfo(repo,download[1],download[2]);if(!info){const doc=await repo.fiscalByKey?.(download[2]);if(doc&&extendedRead){const file=await extendedRead(repo,'/api/fiscal/documentos/'+doc.id+'/'+download[1],params,ctx);if(file instanceof Response)return new Response(file.body,{status:file.status,headers:{...headers,...Object.fromEntries(file.headers)}});}throw new AppError(404,'DOCUMENT','Arquivo não encontrado no histórico copiado.');}
           const file=await repo.file(info.objectKey);return new Response(file.body,{headers:{...headers,'Content-Type':download[1]==='pdf'?'application/pdf':'application/xml',
             'Content-Disposition':`attachment; filename="NFE_${download[2]}.${download[1]}"`,'X-Content-Type-Options':'nosniff'}});

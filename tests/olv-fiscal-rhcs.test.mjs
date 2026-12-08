@@ -48,3 +48,11 @@ test('faixa de produção depende de habilitação e conferência da configuraç
   repo.rows.get('settings').data.fiscal={productionEnabled:true,reviewed:false};assert.equal((await read()).nivel,'aviso');
   repo.rows.get('settings').data.fiscal.reviewed=true;assert.deepEqual(await read(),{nivel:'ok',texto:'Emissão de NF-e ativa — Ambiente de produção'});
 });
+
+test('RH Comércio não expõe histórico ERP e preserva suas notas e arquivos',async()=>{
+  const repo=new MemoryRepository(),handler=createWindowsHandler({contextProvider:async()=>admin,repositoryFactory:()=>repo}),key='3'.repeat(44);
+  repo.rows.get('GNFE').data=[{id_nfe:1,numnfe:'1943/001',situacao:'Autorizada'}];
+  repo.rows.get('documentIndex').data=[{path:'xml/'+key+'.xml',objectKey:'history/test.xml'}];repo.files.set('history/test.xml',{bytes:'<history/>',type:'application/xml'});
+  assert.equal((await call(handler,'historico-erp')).status,404);assert.equal((await call(handler,'historico-erp/arquivo/xml/'+key)).status,404);
+  assert.equal((await call(handler,'arquivo/xml/'+key)).status,200);assert.equal((await notesView(repo,'saida')).length,1);
+});

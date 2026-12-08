@@ -3860,14 +3860,6 @@ function pgSeguranca(){
       </div>
     </div>`;
 }
-async function pgHistoricoErp(){
-  $('#pagina').innerHTML='<div class="topo"><div><h1>Histórico do ERP</h1><p>Consultando documentos já emitidos e importados...</p></div></div>';
-  try{
-    const r=await api('/api/historico-erp?empresa='+empresaAtual);
-    const linhas=r.notas.map(n=>`<tr style="cursor:default"><td class="mono">${esc(n.numero)}/${String(n.serie).padStart(3,'0')}</td><td>${esc(String(n.data||'').slice(0,10))}</td><td>${n.tipo==='0'?'Entrada própria':'Saída'}</td><td>${esc(n.destinatario)}</td><td>${esc(n.cfops.join(', '))}</td><td class="dir">${fmtMoeda(Number(n.total))}</td><td><span class="badge ${n.cancelada?'b-cancelada':'b-autorizada'}">${n.cancelada?'Cancelada':'Autorizada'}</span></td><td><a target="_blank" rel="noopener" href="/api/historico-erp/arquivo/xml/${n.chave}?empresa=${empresaAtual}">XML</a> · <a target="_blank" rel="noopener" href="/api/historico-erp/arquivo/pdf/${n.chave}?empresa=${empresaAtual}">DANFE</a></td></tr>`).join('');
-    $('#pagina').innerHTML=`<div class="topo"><div><h1>Histórico do ERP</h1><p>${esc(r.fonte||'Nenhum histórico importado para esta empresa.')}</p></div></div><div class="cards"><div class="card"><div class="num">${r.total}</div><div class="desc">Documentos importados</div></div><div class="card"><div class="num">${r.canceladas}</div><div class="desc">Cancelamentos com evento</div></div><div class="card"><div class="num">${r.maior_numero||'—'}</div><div class="desc">Maior número conhecido no ERP</div></div></div><div class="aviso-leitura">Documentos de consulta: não serão reemitidos. A situação corresponde aos XMLs e eventos exportados. O ERP pode emitir novas notas após esta importação; confirme sempre a numeração antes de emitir pelo OLV.</div><div class="painel" style="overflow:auto"><table><thead><tr><th>NF-e / série</th><th>Emissão</th><th>Tipo</th><th>Destinatário</th><th>CFOP</th><th class="dir">Valor</th><th>Situação</th><th>Arquivos</th></tr></thead><tbody>${linhas||'<tr><td colspan="8">Nenhum histórico importado.</td></tr>'}</tbody></table></div>`;
-  }catch(e){ $('#pagina').innerHTML='<div class="aviso-leitura">'+esc(e.message)+'</div>'; }
-}
 const paginas = {
   dashboard: pgDashboard,
   importar: pgImportar,
@@ -3880,9 +3872,7 @@ const paginas = {
   usuarios: pgUsuarios,
   seguranca: pgSeguranca,
   entradas: () => pgNotas('entrada'),
-  emitidas: () => pgNotas('saida'),
-  historicoerp: pgHistoricoErp,
-  rascunhos: pgRascunhos,
+  emitidas: () => pgNotas('saida'),  rascunhos: pgRascunhos,
   cadastros: () => pgCadastrosUnificados(),
   'cad-clientes': () => pgCadastrosUnificados('cliente'),
   'cad-fornecedores': () => pgCadastrosUnificados('fornecedor'),

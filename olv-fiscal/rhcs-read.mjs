@@ -127,10 +127,6 @@ export async function readWindows(repo,path,params,ctx){
     const d=(await repo.data('webDrafts')).find(d=>d.id===Number(draft[1])&&d.status!=='EXCLUIDO');
     if(!d)throw new AppError(404,'NOT_FOUND','Rascunho não encontrado.');return {...d,numero:d.nnf+'/'+(d.serie||'001'),cliente:d.dest.nome,cnpj:d.dest.cnpj,obs:d.infcpl,editavel:true};
   }
-  if(path==='/api/historico-erp'){
-    const notes=await notesView(repo,'saida');return {fonte:'Histórico preservado do OLV Fiscal Windows',total:notes.length,canceladas:notes.filter(n=>n.status==='cancelada').length,
-      maior_numero:Math.max(0,...notes.map(n=>parseInt(n.numero)||0)),notas:notes.map(n=>({numero:n.numero,serie:n.serie,data:n.dataISO,tipo:'1',destinatario:n.cliente,cfops:[n.cfop].filter(Boolean),total:n.valor,cancelada:n.status==='cancelada',chave:n.chave}))};
-  }
   if(path==='/api/certificados')return [];
   return undefined;
 }
