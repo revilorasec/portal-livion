@@ -2115,7 +2115,7 @@ async function abrirFormCadastro(tipo, idx, contexto=null){
 }
 async function excluirCadastro(tipo, id, nome){
   const rotulo = tipo==='clientes' ? 'o cliente' : 'a transportadora';
-  if(!confirm(`EXCLUIR ${rotulo} "${nome}"?\n\nO cadastro some desta cópia de homologação. Notas já emitidas não são afetadas.`)) return;
+  if(!confirm(`EXCLUIR ${rotulo} "${nome}"?\n\nO cadastro some do OLV Fiscal no portal. Notas já emitidas não são afetadas.`)) return;
   try {
     const url = (tipo==='clientes'?'/api/clientes/excluir':'/api/transportadoras/excluir') + '?empresa=' + empresaAtual;
     await apiPost(url, {id});
@@ -3179,7 +3179,7 @@ async function pgNaturezas(modo){
       <h1>${ehRegra ? 'Regras tributárias' : 'Naturezas de operação'}</h1>
       <p>${ehRegra ? 'Alíquotas de ICMS por UF de cada natureza — clique para editar a regra' : 'Descrição, CFOP e mensagens de cada operação — clique para editar'}</p></div>
       ${ehRegra ? '' : '<button class="btn" onclick="abrirNatureza(null)">+ Nova natureza</button>'}</div>
-    <div class="aviso-leitura">⚖️ Alterações valem para as próximas emissões somente nesta cópia de homologação. Confirme mudanças com seu contador.</div>
+    <div class="aviso-leitura">⚖️ Alterações valem para as próximas emissões somente no OLV Fiscal do portal. Confirme mudanças com seu contador.</div>
     <div class="painel"><div id="tabelaNat" class="vazio">Carregando…</div></div>`;
   natsDados = await api('/api/naturezas');
   if(natsDados.some(n=>n.perfil_retorno)){
@@ -3262,7 +3262,7 @@ function abrirNatureza(ix){
   $('#modalFundo').classList.add('aberto');
 }
 async function excluirNatureza(id, nome){
-  if(!confirm(`EXCLUIR a natureza "${nome}"?\n\nEla some das opções de emissão desta cópia de homologação, junto com sua regra tributária. Notas já emitidas não são afetadas.`)) return;
+  if(!confirm(`EXCLUIR a natureza "${nome}"?\n\nEla some das opções de emissão do OLV Fiscal no portal, junto com sua regra tributária. Notas já emitidas não são afetadas.`)) return;
   try {
     await apiPost('/api/naturezas/excluir?empresa='+empresaAtual, {id});
     fecharModal(); pgNaturezas(natsModo);

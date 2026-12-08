@@ -34,3 +34,17 @@ test('A1 sintético valida senha, CNPJ, chave e validade e exporta PKCS8', {skip
 
 
 test('notas fictícias exclusivas de homologação não entram no histórico operacional',async()=>{const repo=new MemoryRepository();repo.rows.get('webDrafts').data=[{id:2000000001,status:'RASCUNHO',onlyHomologation:true,dest:{nome:'TESTE',cnpj:'11222333000181'},itens:[]}];assert.deepEqual(await notesView(repo,'saida'),[]);assert.equal((await repo.data('webDrafts')).length,1);});
+
+test('Dashboard e lista de rascunhos mostram somente emissões que podem continuar',async()=>{
+  const repo=new MemoryRepository(),draft={id:2000000001,status:'RASCUNHO',dest:{nome:'Cliente teste',cnpj:'04252011000110'},itens:[]};
+  repo.rows.get('webDrafts').data=[draft,{...draft,id:2000000002,onlyHomologation:true},{...draft,id:2000000003,status:'AUTORIZADO'},{...draft,id:2000000004,status:'EXCLUIDO'}];
+  const dashboard=await readWindows(repo,'/api/dashboard',new URLSearchParams(),admin),list=await readWindows(repo,'/api/dashboard/detalhes/rascunhos',new URLSearchParams(),admin);
+  assert.equal(dashboard.rascunhos_emitidos,1);assert.equal(dashboard.rascunhos_emitidos,list.total);assert.equal(list.itens[0].id,draft.id);
+});
+
+test('faixa de produção depende de habilitação e conferência da configuração',async()=>{
+  const repo=new MemoryRepository(),read=()=>readWindows(repo,'/api/emissao/estado',new URLSearchParams(),admin);
+  assert.equal((await read()).nivel,'aviso');
+  repo.rows.get('settings').data.fiscal={productionEnabled:true,reviewed:false};assert.equal((await read()).nivel,'aviso');
+  repo.rows.get('settings').data.fiscal.reviewed=true;assert.deepEqual(await read(),{nivel:'ok',texto:'Emissão de NF-e ativa — Ambiente de produção'});
+});

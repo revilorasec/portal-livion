@@ -50,8 +50,8 @@ export async function noteDetail(repo,kind,id){
 export async function readWindows(repo,path,params,ctx){
   const get=key=>params.get(key)||'';
   if(path==='/api/sessao')return {logado:true,admin:ctx.administrator,usuario:ctx.user.email,nome:ctx.user.name,
-    versao:VERSION,empresas:[{id:'rhcs',nome:'RH Comércio'}],empresa_atual:'rhcs',permissoes:{emitir:allowed(ctx,'RHCS','editar_rascunhos'),fiscal_emitir:allowed(ctx,'RHCS','emitir'),eventos:allowed(ctx,'RHCS','eventos'),cadastros:allowed(ctx,'RHCS','cadastros'),cancelar_nfe:allowed(ctx,'RHCS','eventos')},coordenacao:{tipo_cliente:'web'}};
-  if(path==='/api/emissao/estado'){const settings=(await repo.data('settings')).fiscal;return {nivel:'aviso',texto:settings?.productionEnabled?'Emissão web RHCS: confira o ambiente antes de confirmar. Produção disponível para os tipos aprovados em homologação.':'Homologação fiscal disponível, sem valor fiscal. Configure a produção após os testes, no menu Emissão fiscal.'};}
+    versao:VERSION,empresas:[{id:'rhcs',nome:'RH Comércio e Serviços'}],empresa_atual:'rhcs',permissoes:{emitir:allowed(ctx,'RHCS','editar_rascunhos'),fiscal_emitir:allowed(ctx,'RHCS','emitir'),eventos:allowed(ctx,'RHCS','eventos'),cadastros:allowed(ctx,'RHCS','cadastros'),cancelar_nfe:allowed(ctx,'RHCS','eventos')},coordenacao:{tipo_cliente:'web'}};
+  if(path==='/api/emissao/estado'){const settings=(await repo.data('settings')).fiscal,production=settings?.productionEnabled&&settings?.reviewed;return {nivel:production?'ok':'aviso',texto:production?'Emissão de NF-e ativa — Ambiente de produção':'Emissão de NF-e — Ambiente de homologação, sem valor fiscal'};}
   if(path==='/api/empresa-config')return companyConfig((await repo.data('DADOSEMPRESA'))[0]);
   if(path==='/api/devolucao/proxima'){
     return nextNFe(repo);
@@ -61,7 +61,7 @@ export async function readWindows(repo,path,params,ctx){
     const cut=new Date(Date.now()-30*86400000).toISOString().slice(0,10),clean=rows=>rows.slice(0,6).map(({raw,...row})=>row);
     return {empresa:'RH Comércio',notas_entrada:incoming.length,notas_emitidas:outgoing.length,clientes:customers.length,transportadoras:carriers.length,
       entradas_30d:incoming.filter(n=>n.dataISO>=cut).length,emitidas_30d:outgoing.filter(n=>n.dataISO>=cut).length,
-      ultimas_entradas:clean(incoming),ultimas_emitidas:clean(outgoing),rascunhos_emitidos:drafts.filter(d=>d.status!=='EXCLUIDO').length,
+      ultimas_entradas:clean(incoming),ultimas_emitidas:clean(outgoing),rascunhos_emitidos:drafts.filter(d=>d.status==='RASCUNHO'&&!d.onlyHomologation).length,
       notas_pendentes:outgoing.filter(n=>n.status==='pendente').length,certificado:null};
   }
   if(path==='/api/notas'){

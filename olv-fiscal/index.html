@@ -10,9 +10,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
 <link rel="stylesheet" href="./windows/desktop.css?v=0.2.0-hml">
-<link rel="stylesheet" href="./portal.css?v=0.2.0-hml">
+<link rel="stylesheet" href="./portal.css?v=0.3.3">
 </head>
-<body><div class="validation-banner">OLV Fiscal RHCS · Confira o ambiente na confirmação de cada emissão · Windows preservado.</div>
+<body>
 <div class="login-fundo" id="telaLogin" style="display:none">
   <div class="login-caixa"><h1>OLV Fiscal RHCS</h1><p>Entre com sua conta Microsoft pelo Portal Livion.</p><p><a class="btn" href="../?app=olv-fiscal" target="_top">Abrir pelo Portal</a></p><div id="loginErro" class="login-erro"></div></div></div>
 <div class="app" id="appPrincipal" style="display:none">
@@ -30,9 +30,6 @@
         <span class="menu-seta">▾</span>
       </button>
       <div class="menu-secao-conteudo" data-secao-conteudo="notas" hidden>
-        <a data-pagina="romaneio">📎 <span class="txt">Anexar romaneio</span></a>
-        <a data-pagina="fiscal-emissao">📡 <span class="txt">Emissão fiscal</span></a>
-        <a data-pagina="vendas">🛒 <span class="txt">Emitir venda</span></a><a data-pagina="servicos">🧾 <span class="txt">Notas de serviço</span></a>
         <a data-pagina="importar">📄 <span class="txt">Importar XML</span></a>
         <a data-pagina="devolucao">🔁 <span class="txt">Emitir devolução</span></a>
         <a data-pagina="rascunhos">&#128221; <span class="txt">Rascunhos</span></a>
@@ -61,6 +58,7 @@
       <div class="menu-secao-conteudo" data-secao-conteudo="fiscal" hidden>
         <a data-pagina="naturezas">⚖️ <span class="txt">Naturezas de operação</span></a>
         <a data-pagina="regras">📋 <span class="txt">Regras tributárias</span></a>
+        <a data-pagina="fiscal-emissao">📡 <span class="txt">Emissão web</span></a>
       </div>
 
       <button type="button" class="menu-secao-titulo" data-secao="configuracao" aria-expanded="false">
@@ -104,8 +102,8 @@
   </div>
 </div>
 
-<script src="./portal-bridge.js?v=0.3.0-2"></script><script src="./desktop-portal.js?v=0.3.0"></script><script src="./portal-ui.js?v=0.3.0-4"></script><script src="./fiscal-ui.js?v=0.3.2-2"></script><script src="./fiscal-actions-ui.js?v=0.3.2-1"></script>
-<script src="./romaneio-ui.js?v=0.3.1-2"></script>
+<script src="./portal-bridge.js?v=0.3.0-2"></script><script src="./desktop-portal.js?v=0.3.3"></script><script src="./portal-ui.js?v=0.3.3"></script><script src="./fiscal-ui.js?v=0.3.3"></script><script src="./fiscal-actions-ui.js?v=0.3.2-1"></script>
+<script src="./romaneio-ui.js?v=0.3.3"></script>
 </body>
 </html>
 

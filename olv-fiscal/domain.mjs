@@ -1,6 +1,6 @@
 export const APP_KEY = 'olv-fiscal';
 export const APP_NAME = 'OLV Fiscal RHCS';
-export const VERSION = '0.3.2';
+export const VERSION = '0.3.3';
 export const COMPANY = 'RHCS';
 export const COMPANIES = Object.freeze({ [COMPANY]: 'RH Comércio' });
 export const STATUSES = ['RASCUNHO', 'EM_REVISAO', 'PRONTO_PARA_TESTE', 'ARQUIVADO'];

@@ -2,7 +2,7 @@
   "id": "./?app=olv-fiscal",
   "name": "OLV Fiscal RHCS",
   "short_name": "OLV Fiscal RHCS",
-  "description": "Gestão fiscal da RH Comércio · ambiente de homologação no Portal Livion.",
+  "description": "Gestão fiscal da RH Comércio · NF-e, NFS-e e devoluções no Portal Livion.",
   "start_url": "./?app=olv-fiscal",
   "scope": "./",
   "display": "standalone",
@@ -21,3 +21,4 @@
     }
   ]
 }
+
