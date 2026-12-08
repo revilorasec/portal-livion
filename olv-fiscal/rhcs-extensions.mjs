@@ -3,9 +3,10 @@ import { catalogView, digits, text } from './rhcs-model.mjs';
 import { certificateMetadata, parseA1 } from './rhcs-certificate.mjs';
 import { transaction } from './rhcs-write.mjs';
 import { createRomaneioExtension } from './rhcs-romaneio.mjs';
-export function createExtensions({parseXML,forge,readWorkbook,testSefaz,fiscal}){
+export function createExtensions({parseXML,forge,readWorkbook,testSefaz,fiscal,backup}){
   const romaneio=createRomaneioExtension({readWorkbook});
   const extendedRead=async(repo,path,params,ctx)=>{
+    if(backup&&path.startsWith('/api/backups'))return backup.read(repo,path,params,ctx);
     if(fiscal&&path.startsWith('/api/fiscal/'))return fiscal.read(repo,path,params,ctx);
     if(path==='/api/certificados'){
       if(!ctx.administrator)throw new AppError(403,'FORBIDDEN','Somente o administrador pode consultar o certificado web.');
@@ -33,6 +34,7 @@ export function createExtensions({parseXML,forge,readWorkbook,testSefaz,fiscal})
     return undefined;
   };
   const extendedWrite=async(repo,path,req,bytes,context)=>{
+    if(backup&&path.startsWith('/api/backups/'))return backup.write(repo,path,req,bytes,context);
     if(fiscal&&path.startsWith('/api/fiscal/'))return fiscal.write(repo,path,req,bytes,context);
     if(path.startsWith('/api/romaneio/'))return romaneio(repo,path,req,bytes,context);
     if(path==='/api/certificados/importar'){

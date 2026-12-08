@@ -11,6 +11,8 @@ export class RhcsRepository {
       apikey:this.key,'Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(60000)});
     if(!response.ok){
       const error=await response.json().catch(()=>({}));
+      if(/BACKUP_FISCAL_BUSY/.test(error.message||''))throw new AppError(409,'BACKUP_BUSY','Há uma operação fiscal em processamento. Aguarde sua conclusão e tente o backup novamente.');
+      if(/BACKUP_BUSY/.test(error.message||''))throw new AppError(409,'BACKUP_BUSY','Já existe um backup sendo preparado. Aguarde sua conclusão; preparos interrompidos são liberados após 30 minutos.');
       if(/REVISION_CONFLICT|REQUEST_CONFLICT|FISCAL_LOCKED/.test(error.message||''))throw new AppError(409,'REVISION_CONFLICT','A operação foi atualizada ou já está em processamento. Consulte a situação antes de reenviar.');
       throw new AppError(503,'RHCS_STORAGE','O armazenamento do OLV Fiscal RHCS não respondeu (HTTP '+response.status+' / '+String(error.code||'SEM_CODIGO').replace(/[^A-Z0-9_]/g,'').slice(0,30)+').');
     }

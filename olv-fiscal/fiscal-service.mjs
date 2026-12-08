@@ -111,7 +111,7 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
     const base={id,status:'RASCUNHO',onlyHomologation:true,createdAt:context.now,updatedAt:context.now,actor:context.actor};
     const draft=kind==='NFE'?{...base,type:'VENDA',token:crypto.randomUUID(),nnf:1,serie:'889',label:'AUTOTESTE-HML',natureza:'Saida para teste de homologacao',cfop:'5949',
      dest:{nome:issuer.name,cnpj:issuer.cnpj,ie:issuer.ie,endereco:issuer.address,numero:issuer.number,bairro:issuer.district,codmun:issuer.municipality,cidade:issuer.city,uf:issuer.uf,cep:issuer.zip},
-     itens:[{id:1,codigo:'TESTE',descricao:'ITEM FICTICIO PARA HOMOLOGACAO SEM VALOR FISCAL',ncm:'85177900',unidade:'UN',quantidade:1,vlr_unit:1,vlr_total:1}],referencias:[],fiscal:{csosn:'102',pisCst:'99',cofinsCst:'99',pisRate:0,cofinsRate:0,ipiCst:'53'}}:
+     itens:[{id:1,codigo:'TESTE',descricao:'ITEM FICTICIO PARA HOMOLOGACAO SEM VALOR FISCAL',ncm:'85177900',unidade:'UN',quantidade:1,vlr_unit:1,vlr_total:1}],referencias:[],fiscal:{csosn:'102',pisCst:'99',cofinsCst:'99',pisRate:0,cofinsRate:0,ipiCst:'53',paymentCode:'90',rtc:{cst:'410',cClassTrib:'410999',reviewed:true,nonOnerousConfirmed:true}}}:
      {...base,destinatario:'NFSE EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL',documento:digits(recipient.cnpj),descricao:'TESTE DE INTEGRACAO EM HOMOLOGACAO - SEM VALOR FISCAL',codigoServico:body.codigoServico||'140101',valor:1,percentualSimples:6,regimeApuracao:'1',retencaoISS:'1'};
     data[key].push(draft);return {id};
    },stage);

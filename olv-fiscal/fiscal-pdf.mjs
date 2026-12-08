@@ -22,7 +22,8 @@ export function createFiscalPDF({PDFDocument,StandardFonts,rgb},bwip,parseXML){
   border(220,y,88,113);draw(title,232,y-22,isNFe?18:16,true);lines(isNFe?'DOCUMENTO AUXILIAR DA NOTA FISCAL ELETRONICA':'NOTA FISCAL DE SERVICO ELETRONICA',15).forEach((s,i)=>draw(s,225,y-39-i*10,6));draw(isNFe?'SAIDA: 1':'N. '+printedNumber,225,y-82,isNFe?9:7);draw((isNFe?'SERIE ':'DPS SERIE ')+doc.series,225,y-100,isNFe?10:9,true);
   border(308,y,267,113);if(key){const barcode=await bwip.toBuffer({bcid:'code128',text:key,scale:2,height:10,includetext:false});const img=await pdf.embedPng(barcode);page.drawImage(img,{x:319,y:y-49,width:245,height:38});draw('CHAVE DE ACESSO',315,y-61,6);draw(key,315,y-75,isNFe?8.6:7.4);}
   draw('PROTOCOLO / NUMERO AUTORIZADO',315,y-90,6);draw(doc.protocol||'SEM AUTORIZACAO',315,y-105,9,true);y-=120;
-  field('Natureza da operacao',isNFe?info?.ide?.natOp||payload.natureza:'PRESTACAO DE SERVICOS',20,y,555);y-=47;
+  field('Natureza da operacao',isNFe?info?.ide?.natOp||payload.natureza:'PRESTACAO DE SERVICOS',20,y,555);y-=32;
+  if(isNFe){field('Codigo de regime tributario',String(emitter.CRT||issuer.crt||'1')+' - Simples Nacional',20,y,277);field('Regime de apuracao IBS/CBS',emitter.tpRegimeIBSCBS||'Nao informado no XML',297,y,278);y-=32;}y-=15;
   draw(isNFe?'DESTINATARIO / REMETENTE':'TOMADOR DO SERVICO',20,y,8,true);y-=6;
   field('Nome / Razao social',recipient?.xNome||payload.dest?.nome||payload.destinatario,20,y,370);field('CNPJ / CPF',recipient?.CNPJ||recipient?.CPF||payload.dest?.cnpj||payload.documento,390,y,185);y-=32;
   const address=isNFe?recipient?.enderDest:null;
@@ -33,13 +34,17 @@ export function createFiscalPDF({PDFDocument,StandardFonts,rgb},bwip,parseXML){
    const taxFields=[['Base ICMS',totals.vBC],['Valor ICMS',totals.vICMS],['Base ICMS ST',totals.vBCST],['Valor ICMS ST',totals.vST],['Total produtos',totals.vProd]];
    taxFields.forEach(([label,v],i)=>field(label,'R$ '+Number(v||0).toFixed(2),20+i*111,y,111));y-=32;
    [['Frete',totals.vFrete],['Seguro',totals.vSeg],['Desconto',totals.vDesc],['IPI',totals.vIPI],['Total NF-e',totals.vNF]].forEach(([label,v],i)=>field(label,'R$ '+Number(v||0).toFixed(2).replace('.',','),20+i*111,y,111));y-=47;
+   const detailsRTC=Array.isArray(info?.det)?info.det:info?.det?[info.det]:[],hasRTC=detailsRTC.some(d=>d.imposto?.IBSCBS),rtcTotals=info?.total?.IBSCBSTot||{},nonIncidence=hasRTC&&detailsRTC.every(d=>d.imposto?.IBSCBS?.CST==='410');
+   draw('TOTAL IBS / CBS / IS',20,y,8,true);y-=6;
+   [['Base IBS/CBS',rtcTotals.vBCIBSCBS],['Valor IBS',rtcTotals.gIBS?.vIBS],['Valor CBS',rtcTotals.gCBS?.vCBS],['Valor IS',info?.total?.ISTot?.vIS],['FCP',totals.vFCP]].forEach(([label,v],i)=>field(label,v!=null?'R$ '+Number(v).toFixed(2).replace('.',','):nonIncidence&&i<3?'Nao incidencia':'-',20+i*111,y,111));y-=47;
    draw('TRANSPORTADOR / VOLUMES',20,y,8,true);y-=6;field('Transportadora',info?.transp?.transporta?.xNome||'',20,y,370);field('Modalidade do frete',info?.transp?.modFrete||'9',390,y,185);y-=47;
    const columns=[['COD.',30],['DESCRICAO',135],['NCM',42],['CSOSN',28],['CFOP',30],['UN.',18],['QTD.',40],['V. UNIT.',47],['V. TOTAL',47],['BC ICMS',34],['V. ICMS',34],['V. IPI',30],['% ICMS',20],['% IPI',20]],factor=1;
    const tableHeader=()=>{let x=20;for(const [label,width]of columns){const w=width*factor;border(x,y,w,22);draw(label,x+3,y-14,6,true);x+=w;}y-=22;};
    draw('DADOS DOS PRODUTOS / SERVICOS',20,y,8,true);y-=6;tableHeader();const details=Array.isArray(info?.det)?info.det:info?.det?[info.det]:[];
-   for(const detail of details){const p=detail.prod,icms=Object.values(detail.imposto?.ICMS||{})[0]||{},ipi=detail.imposto?.IPI?.IPITrib||{},descriptions=lines(p.xProd,32),height=Math.max(26,descriptions.length*10+9);if(y-height<70){newPage();draw(title+' - CONTINUACAO | N. '+doc.number+' / '+doc.series,20,y,11,true);y-=20;tableHeader();}
+   for(const detail of details){const p=detail.prod,icms=Object.values(detail.imposto?.ICMS||{})[0]||{},ipi=detail.imposto?.IPI?.IPITrib||{},reform=detail.imposto?.IBSCBS,descriptions=lines(p.xProd,32),height=Math.max(26,descriptions.length*10+9);if(y-height-(reform?32:0)<70){newPage();draw(title+' - CONTINUACAO | N. '+doc.number+' / '+doc.series,20,y,11,true);y-=20;tableHeader();}
     const money=value=>Number(value||0).toFixed(2).replace('.',',');const values=[p.cProd,descriptions,p.NCM,icms.CSOSN||icms.CST||'',p.CFOP,p.uCom,String(p.qCom).replace('.',','),Number(p.vUnCom).toFixed(4).replace('.',','),money(p.vProd),money(icms.vBC),money(icms.vICMS),money(ipi.vIPI),money(icms.pICMS),money(ipi.pIPI)];let x=20;
     columns.forEach(([,width],i)=>{const w=width*factor;border(x,y,w,height);if(i===1)descriptions.forEach((s,k)=>draw(s,x+3,y-13-k*10,7));else{let size=6.5;while(size>4.5&&font.widthOfTextAtSize(clean(values[i]),size)>w-5)size-=.25;draw(values[i],x+2,y-15,size);}x+=w;});y-=height;
+    if(reform){const g=reform.gIBSCBS,empty='-',fields=[['CST IBS/CBS',reform.CST],['cClassTrib',reform.cClassTrib],['BC IBS/CBS',g?money(g.vBC):empty],['IBS UF %',g?.gIBSUF?.pIBSUF??empty],['IBS mun. %',g?.gIBSMun?.pIBSMun??empty],['V. IBS',g?money(g.vIBS):empty],['CBS %',g?.gCBS?.pCBS??empty],['V. CBS',g?money(g.gCBS?.vCBS):empty]];fields.forEach(([label,v],i)=>field(label,v,20+i*69.375,y,69.375,30));y-=30;}
    }
    y-=12;if(y<120)newPage();draw('DADOS ADICIONAIS',20,y,8,true);y-=14;for(const line of lines(info?.infAdic?.infCpl||payload.infcpl||'',110)){if(y<55)newPage();draw(line,24,y,8);y-=11;}
   }else{

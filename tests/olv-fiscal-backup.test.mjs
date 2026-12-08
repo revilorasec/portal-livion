@@ -1,0 +1,24 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {newHeader,deriveKey,ArchiveWriter,verifyArchive,hash} from '../olv-fiscal/backup-format.mjs';
+import {verifyFullBackup} from '../olv-fiscal/backup-verify.mjs';
+import {emptyTarget,restore,TABLES} from '../olv-fiscal/backup-restore.mjs';
+import {createBackupService} from '../olv-fiscal/backup-service.mjs';
+const enc=new TextEncoder(),password='SENHA-FICTICIA-TESTE-NAO-USAR';
+async function fixture({omitStorage=false}={}){
+ const header=newHeader(),key=await deriveKey(password,header),chunks=[],writer=new ArchiveWriter({write:async b=>chunks.push(b),close:async()=>{}},header,key);await writer.start();
+ const data=enc.encode('XML FICTICIO SEM VALOR FISCAL'),sourceCode=enc.encode('// codigo ficticio'),source={files:[{path:'app.js',bytes:sourceCode.length,sha256:await hash(sourceCode)}]},sourceBytes=enc.encode(JSON.stringify(source));
+ const keys=['DADOSEMPRESA','CLIENTES','TRANSPORTADORA','NATUREZAOP','GNFEENTRADA','PRODUTOSNFEENTRADA','GNFE','PRODUTOSNFE','SICNOVO_FORNECEDORES','SICNOVO_CLIENTETRANSP','SICNOVO_DEVITENS','SICNOVO_ROMANEIOS','SICNOVO_RASCUNHOITENS','SICNOVO_NFE_EVENTOS','classification','metadata','columnTypes','controls','entities','documentIndex','webDrafts','serviceDrafts','settings'];
+ const tables=Object.fromEntries(Object.keys(TABLES).map(k=>[k,[]]));tables.catalog=[];tables.collections=keys.map(key=>({key,data:key==='DADOSEMPRESA'?[{cnpj:'18979018000142'}]:[],revision:0}));
+ const inventory=[{name:'test/'+crypto.randomUUID()+'.xml',bytes:data.length,mime:'application/xml'}],manifest={cnpj:'18979018000142',schemaVersion:1,sourceHash:await hash(sourceBytes),storageBytes:data.length,parts:{...Object.fromEntries(Object.entries(tables).map(([k,v])=>[k,v.length])),inventory:1}};
+ await writer.add({name:'private/credentials.json',kind:'credentials'},enc.encode(JSON.stringify({company:'RHCS',certificate:null,transport:null})));
+ for(const [name,rows]of Object.entries({...tables,inventory,manifest}))await writer.add({name:'database/'+name+'.json',kind:'database'},enc.encode(JSON.stringify(rows)));
+ await writer.add({name:'application/backup-release.json',kind:'application'},sourceBytes);await writer.add({name:'application/app.js',kind:'application'},sourceCode);
+ if(!omitStorage)await writer.add({name:'storage/'+inventory[0].name,kind:'storage'},data);await writer.finish({files:1});return {file:new Blob(chunks),chunks,header};
+}
+test('backup completo criptografado confere banco, código e todos os arquivos',async()=>{const {file}=await fixture(),result=await verifyFullBackup(file,password);assert.equal(result.files,1);assert.equal(result.manifest.parts.collections,23);assert.equal(new TextDecoder().decode(await file.arrayBuffer()).includes('XML FICTICIO'),false);});
+test('senha incorreta, truncamento e alteração do backup são recusados',async()=>{const {file}=await fixture();await assert.rejects(verifyArchive(file,'senha-incorreta'),/Senha/);await assert.rejects(verifyArchive(file.slice(0,file.size-10),password),/incompleto/);const bytes=new Uint8Array(await file.arrayBuffer());bytes[bytes.length-100]^=1;await assert.rejects(verifyArchive(new Blob([bytes]),password),/danificado|inventário/);});
+test('arquivo fiscal ausente é detectado mesmo com criptografia válida',async()=>{const {file}=await fixture({omitStorage:true});await assert.rejects(verifyFullBackup(file,password),/Inventário/);});
+test('partes reordenadas e repetidas não são aceitas',async()=>{const {chunks}=await fixture();const changed=[chunks[0],chunks[2],chunks[1],...chunks.slice(3)];await assert.rejects(verifyArchive(new Blob(changed),password),/danificado/);});
+test('recuperação recusa base em uso antes de gravar ou acessar credenciais',async()=>{let writes=0;await assert.rejects(emptyTarget(async(_path,options)=>{if(options)writes++;return [{id:'em-uso'}];}),/RESTORE_TARGET_NOT_EMPTY/);assert.equal(writes,0);});
+test('restaurador verifica tudo e recupera banco sem recalcular notas',async()=>{const {file}=await fixture(),writes=[];const request=async(path,options)=>{if(!options){if(path.startsWith('/storage/v1/bucket'))return {public:false};return [];}if(path.startsWith('/storage/v1/object/list'))return [];writes.push({path,options});return {ok:true};};await restore(file,password,request);assert.equal(writes.filter(w=>w.path.includes('/object/')).length,1);const database=writes.find(w=>w.path.endsWith('restore_database'));assert.equal(database.options.json.p_tables.collections.length,23);assert.equal(writes.at(-1).path.endsWith('restore_credentials'),true);});
+test('usuário sem administração não obtém nenhum dado do backup',async()=>{let calls=0;const repo={request:async()=>{calls++;throw Error('unexpected');}};await assert.rejects(createBackupService().read(repo,'/api/backups',new URLSearchParams(),{administrator:false}),e=>e.status===403);assert.equal(calls,0);});

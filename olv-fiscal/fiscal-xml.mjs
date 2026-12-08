@@ -1,5 +1,6 @@
 import {AppError} from './domain.mjs';
 import {digits,text,validCNPJ} from './rhcs-model.mjs';
+import {rtcItem,rtcTotals} from './fiscal-rtc.mjs';
 export const NFE_NS='http://www.portalfiscal.inf.br/nfe';
 export const NFSE_NS='http://www.sped.fazenda.gov.br/nfse';
 export const HOMOLOGATION_NAME='NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL';
@@ -42,7 +43,7 @@ export function buildNFe({payload,issuer,number,series,environment,cnf,issuedAt,
   if(!Array.isArray(payload.itens)||!payload.itens.length||payload.itens.length>990)fail('Inclua de 1 a 990 itens na NF-e.');
   const profile=tax||payload.fiscal;if(!profile)fail('Revise o perfil tributário desta operação antes de emitir.');
   const csosn=pattern(profile.csosn,/^(102|103|300|400|500)$/,'CSOSN'),pisCst=pattern(profile.pisCst,/^(01|02|04|05|06|07|08|09|49|50|51|52|53|54|55|56|60|61|62|63|64|65|66|67|70|71|72|73|74|75|98|99)$/,'CST do PIS'),cofinsCst=pattern(profile.cofinsCst,/^(01|02|04|05|06|07|08|09|49|50|51|52|53|54|55|56|60|61|62|63|64|65|66|67|70|71|72|73|74|75|98|99)$/,'CST da COFINS');
-  let total=0n,totalPis=0n,totalCofins=0n;const products=payload.itens.map((i,index)=>{
+  const rtc=[];let total=0n,totalPis=0n,totalCofins=0n;const products=payload.itens.map((i,index)=>{
     if(Number(i.quantidade)<=0||Number(i.vlr_unit)<0)fail('Quantidade e preço inválidos no item '+(index+1));
     const cents=itemCents(i);total+=cents;const money=(cents/100n).toString()+'.'+(cents%100n).toString().padStart(2,'0');
     const quantity=decimal(i.quantidade,4),unit=decimal(i.vlr_unit,10),origin=pattern(i.origem||'0',/^[0-8]$/,'Origem do produto');
@@ -55,7 +56,8 @@ export function buildNFe({payload,issuer,number,series,environment,cnf,issuedAt,
       tag('qCom',quantity)+tag('vUnCom',unit)+tag('vProd',money)+tag('cEANTrib','SEM GTIN')+tag('uTrib',i.unidade||'UN')+tag('qTrib',quantity)+tag('vUnTrib',unit)+tag('indTot','1');
     const icms=csosn==='500'?'<ICMSSN500>'+tag('orig',origin)+tag('CSOSN',csosn)+'</ICMSSN500>':'<ICMSSN102>'+tag('orig',origin)+tag('CSOSN',csosn)+'</ICMSSN102>';
     const ipi=profile.ipiCst?'<IPI>'+tag('cEnq',profile.ipiEnq||'999')+'<IPINT>'+tag('CST',pattern(profile.ipiCst,/^(01|02|03|04|05|51|52|53|54|55)$/,'CST do IPI'))+'</IPINT></IPI>':'';
-    return '<det nItem="'+(index+1)+'"><prod>'+prod+'</prod><imposto><ICMS>'+icms+'</ICMS>'+ipi+federal('PIS',pisCst,profile.pisRate)+federal('COFINS',cofinsCst,profile.cofinsRate)+'</imposto></det>';
+    const reform=rtcItem(profile,payload,i,index,cents,{issuedAt,crt:e.crt});rtc.push(reform);
+    return '<det nItem="'+(index+1)+'"><prod>'+prod+'</prod><imposto><ICMS>'+icms+'</ICMS>'+ipi+federal('PIS',pisCst,profile.pisRate)+federal('COFINS',cofinsCst,profile.cofinsRate)+reform.xml+'</imposto></det>';
   }).join('');
   const money=value=>(value/100n)+'.'+(value%100n).toString().padStart(2,'0'),key=accessKey({cnpj:e.cnpj,serie:series,number,cnf,issuedAt,state:'31'}),references=payload.referencias||[];
   if(references.some(k=>!/^\d{44}$/.test(k)))fail('Chave de referência inválida.');
@@ -69,7 +71,7 @@ export function buildNFe({payload,issuer,number,series,environment,cnf,issuedAt,
   const volumes=Number(v.qvol)>0?'<vol>'+tag('qVol',pattern(String(v.qvol),/^\d{1,15}$/,'Quantidade de volumes'))+optional('esp',v.especie)+optional('marca',v.marca)+(v.peso_l?tag('pesoL',decimal(v.peso_l,3)):'')+(v.peso_b?tag('pesoB',decimal(v.peso_b,3)):'')+'</vol>':'';
   const transp=tag('modFrete',freight)+(carrier?'<transporta>'+tag(carrier.length===14?'CNPJ':'CPF',carrier)+optional('xNome',tr.nome)+optional('IE',digits(tr.ie))+optional('xEnder',tr.endereco)+optional('xMun',tr.cidade)+optional('UF',tr.uf)+'</transporta>':'')+volumes;
   const noPayment=payload.type!=='VENDA'||profile.paymentCode==='90',payment='<pag><detPag>'+tag('tPag',noPayment?'90':profile.paymentCode||'01')+tag('vPag',noPayment?'0.00':money(total))+'</detPag></pag>';
-  const xml='<?xml version="1.0" encoding="UTF-8"?><NFe xmlns="'+NFE_NS+'"><infNFe versao="4.00" Id="NFe'+key+'"><ide>'+ide+'</ide><emit>'+emit+'</emit><dest>'+dest+'</dest>'+products+'<total><ICMSTot>'+totals+'</ICMSTot></total><transp>'+transp+'</transp>'+payment+(payload.infcpl?'<infAdic>'+tag('infCpl',text(payload.infcpl).slice(0,5000))+'</infAdic>':'')+'</infNFe></NFe>';
+  const xml='<?xml version="1.0" encoding="UTF-8"?><NFe xmlns="'+NFE_NS+'"><infNFe versao="4.00" Id="NFe'+key+'"><ide>'+ide+'</ide><emit>'+emit+'</emit><dest>'+dest+'</dest>'+products+'<total><ICMSTot>'+totals+'</ICMSTot>'+rtcTotals(rtc)+'</total><transp>'+transp+'</transp>'+payment+(payload.infcpl?'<infAdic>'+tag('infCpl',text(payload.infcpl).slice(0,5000))+'</infAdic>':'')+'</infNFe></NFe>';
   return {xml,key,total:money(total),number,series:String(series),environment:env};
 }
 export function buildDPS({payload,issuer,number,series,environment,issuedAt,schemaVersion=Number(environment)===2?'1.02':'1.01'}){
