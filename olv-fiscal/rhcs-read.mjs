@@ -87,7 +87,7 @@ export async function readWindows(repo,path,params,ctx){
     const {sources,config,...view}=await catalogView(repo,params);return path.endsWith('/resumo')?{resumo:view.resumo}:view;
   }
   if(path==='/api/cadastros/categorias'||path==='/api/cadastros/grupos'){
-    const key=path.split('/').at(-1);return {[key]:(await repo.data('classification'))[key]};
+    const key=path.split('/').at(-1);return {[key]:[...(await repo.data('classification'))[key]].sort((a,b)=>text(a.nome).localeCompare(text(b.nome),'pt-BR',{sensitivity:'base'}))};
   }
   if(path==='/api/cadastros/sugestoes'){const view=await catalogView(repo,new URLSearchParams());return {sugestoes:catalogSuggestions(view.cadastros,view.config),grupos:view.grupos};}
   if(path.startsWith('/api/cadastros/')){
@@ -99,7 +99,7 @@ export async function readWindows(repo,path,params,ctx){
   }
   if(path==='/api/naturezas'){
     const ufs='am ac al ap ba ce df es go ma mg mt ms pa pb pe pi pr rj rn ro rr rs sc se sp to ex'.split(' ');
-    return (await repo.data('NATUREZAOP')).map(r=>({id:r.id_natuop,natureza:r.natuop,cfop:r.cfop,obs:r.obs,msg:r.msgcsosn,destacaibpt:r.destacaibpt,ufs:Object.fromEntries(ufs.map(uf=>[uf.toUpperCase(),r[uf]||'0']))}));
+    return (await repo.data('NATUREZAOP')).map(r=>({id:r.id_natuop,natureza:r.natuop,cfop:r.cfop,obs:r.obs,msg:r.msgcsosn,destacaibpt:r.destacaibpt,ufs:Object.fromEntries(ufs.map(uf=>[uf.toUpperCase(),r[uf]||'0']))})).sort((a,b)=>text(a.natureza).localeCompare(text(b.natureza),'pt-BR',{sensitivity:'base'}));
   }
   if(path==='/api/regras-tributarias'||path==='/api/regras-tributarias/naturezas')return [];
   if(path==='/api/devolucao/clientes'){
