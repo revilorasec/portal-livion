@@ -18,7 +18,7 @@
   }
   function applyCandidate(current,candidate,Engine){return Engine.migrateConfig({...current,...ruleFields(candidate.config)})}
   function install(win){
-    const doc=win.document,Engine=win.BonusEngine,toolbar=doc.getElementById('bonusRestore')?.parentElement;
+    const doc=win.document,Engine=win.BonusEngine,toolbar=doc.getElementById('bonusSave')?.parentElement;
     if(!toolbar||!Engine)return;
     const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const money=value=>Number(value).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});

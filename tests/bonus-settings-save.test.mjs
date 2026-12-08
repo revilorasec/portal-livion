@@ -9,7 +9,7 @@ function harness({admin=true}={}){
   const saved=Engine.defaults();saved.bands[1].baseLow=1.3;saved.pnLevels.TEST=2;
   let remote=structuredClone(saved),revision=20,conflict=false;
   const requests=[],storage=new Map(),nodes=new Map();
-  for(const [id,value] of [['bonusMediumPct',25],['bonusComplexHighPct',50],['bonusRates',''],['bonusSettingsStatus',''],['bonusWarning','']])nodes.set(id,{value,innerHTML:'',textContent:'',classList:{toggle(){}}});
+  for(const [id,value] of [['bonusMediumPct',25],['bonusComplexHighPct',50],['bonusHighRepairPct',0],['bonusRates',''],['bonusSettingsStatus',''],['bonusWarning','']])nodes.set(id,{value,innerHTML:'',textContent:'',classList:{toggle(){}}});
   const scope={window:{BonusEngine:Engine},localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},
     PANEL_API:'https://example.test/panel-data',portalToken:async()=> 'test-token',location:{hostname:'example.test'},console,
     $:id=>nodes.get(id)||null,document:{querySelectorAll:()=>[]},
@@ -30,6 +30,13 @@ test('edições e redesenhos não enviam PUT; só Gravar regras compartilha os v
   await h.api.saveRemoteSettings();assert.equal(h.requests.filter(r=>r.method==='PUT').length,1);assert.equal(h.remote().bands[1].baseLow,1.85);
   assert.equal(JSON.parse(h.storage.get('portalBonusSavedConfigV1')).bands[1].baseLow,1.85);
 });
+test('campo de reparabilidade lê, grava e recarrega o percentual sem mudar faixas ou PNs',async()=>{
+ const h=harness();await h.api.loadRemoteSettings();assert.equal(h.nodes.get('bonusHighRepairPct').value,0);
+ const before=h.api.getConfig();h.nodes.get('bonusHighRepairPct').value='25';h.api.read();
+ assert.equal(h.api.getConfig().highRepairabilityPct,25);assert.equal(h.requests.filter(r=>r.method==='PUT').length,0);
+ await h.api.saveRemoteSettings();assert.equal(h.remote().highRepairabilityPct,25);
+ assert.equal(JSON.stringify(h.remote().bands),JSON.stringify(before.bands));assert.equal(JSON.stringify(h.remote().pnLevels),JSON.stringify(before.pnLevels));
+});
 test('Restaurar regras recupera último valor gravado e não o padrão de fábrica',async()=>{
   const h=harness();await h.api.loadRemoteSettings();const config=h.api.getConfig();config.bands[1].baseLow=9.99;config.pnLevels.OTHER=1;h.api.edit(config);
   await h.api.restoreSavedRules();assert.equal(h.api.getConfig().bands[1].baseLow,1.3);assert.equal(h.api.getConfig().pnLevels.OTHER,1);
@@ -42,3 +49,4 @@ test('conflitos e faixas inválidas não substituem a configuração gravada',as
 test('usuário sem permissão não grava ou restaura regras',async()=>{
   const h=harness({admin:false});await h.api.loadRemoteSettings();await h.api.saveRemoteSettings();await h.api.restoreSavedRules();assert.equal(h.requests.length,1);
 });
+
