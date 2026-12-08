@@ -2,6 +2,22 @@ import { nextNFe } from './fiscal-numbering.mjs';
 import { AppError, VERSION, allowed } from './domain.mjs';
 import { amount, catalogView, catalogSuggestions, companyConfig, dateBR, digits, normalize, notesView, status, text } from './rhcs-model.mjs';
 import { itemCents } from './fiscal-xml.mjs';
+import {classifyFiscalRecord,needsFiscalXml,fiscalXmlEvidence} from './rhcs-fiscal-diagnostics.mjs';
+
+async function pendingFiscalNotes(repo,notes,parseXML){
+  const products=await repo.data('PRODUTOSNFE'),counts=new Map();
+  for(const item of products){const number=text(item.numnfe);counts.set(number,(counts.get(number)||0)+1);}
+  const diagnosed=await Promise.all(notes.map(async note=>{
+    const raw=note.raw,record={...raw,id:note.id,numero:note.numero,serie:note.serie,destinatario:note.cliente,data:raw.dtaemi,data_saida:raw.dtasaida,quantidade_itens:counts.get(text(note.numero))||0,editavel:true};
+    let evidence={xml_encontrado:false,xml_autorizado:false};
+    if(needsFiscalXml(record)){
+      const info=await documentInfo(repo,'xml',digits(record.chave));
+      if(info){evidence.xml_encontrado=true;try{const file=await repo.file(info.objectKey);if(file.ok&&parseXML){const xml=await file.text();if(xml.length<=2*1024*1024&&!/<!DOCTYPE|<!ENTITY/i.test(xml))evidence=fiscalXmlEvidence(parseXML(xml));}}catch{evidence.motivo_status='XML local não pôde ser validado.';}}
+    }
+    return {note,classification:classifyFiscalRecord(record,evidence),evidence};
+  }));
+  return diagnosed.filter(item=>item.classification.pendente);
+}
 
 export async function returnBalance(repo,row){
   const [products,returns,types,controls,webDrafts]=await Promise.all(['PRODUTOSNFEENTRADA','SICNOVO_DEVITENS','columnTypes','controls','webDrafts'].map(k=>repo.data(k)));
@@ -47,7 +63,7 @@ export async function noteDetail(repo,kind,id){
       vlr_unit:amount(types,itemsTable,'p6',i.p6),vlr_total:amount(types,itemsTable,'p7',i.p7),cfop:i.cfop,ncm:i.ncm})),
     tem_pdf:!!pdf||!!row.doc_web_id,tem_xml:!!xml||!!row.doc_web_id,cartas_correcao:[],cancelamento:null,devolucao_saldo:balance,pode_ajustar_saldo_devolucao:true};
 }
-export async function readWindows(repo,path,params,ctx){
+export async function readWindows(repo,path,params,ctx,{parseXML}={}){
   const get=key=>params.get(key)||'';
   if(path==='/api/sessao')return {logado:true,admin:ctx.administrator,usuario:ctx.user.email,nome:ctx.user.name,
     versao:VERSION,empresas:[{id:'rhcs',nome:'RH Comércio e Serviços'}],empresa_atual:'rhcs',permissoes:{emitir:allowed(ctx,'RHCS','editar_rascunhos'),fiscal_emitir:allowed(ctx,'RHCS','emitir'),eventos:allowed(ctx,'RHCS','eventos'),cadastros:allowed(ctx,'RHCS','cadastros'),cancelar_nfe:allowed(ctx,'RHCS','eventos')},coordenacao:{tipo_cliente:'web'}};
@@ -58,11 +74,11 @@ export async function readWindows(repo,path,params,ctx){
   }
   if(path==='/api/dashboard'){
     const [incoming,outgoing,customers,carriers,drafts]=await Promise.all([notesView(repo,'entrada'),notesView(repo,'saida'),repo.data('CLIENTES'),repo.data('TRANSPORTADORA'),repo.data('webDrafts')]);
-    const cut=new Date(Date.now()-30*86400000).toISOString().slice(0,10),clean=rows=>rows.slice(0,6).map(({raw,...row})=>row);
+    const pending=await pendingFiscalNotes(repo,outgoing,parseXML),cut=new Date(Date.now()-30*86400000).toISOString().slice(0,10),clean=rows=>rows.slice(0,6).map(({raw,...row})=>row);
     return {empresa:'RH Comércio',notas_entrada:incoming.length,notas_emitidas:outgoing.length,clientes:customers.length,transportadoras:carriers.length,
       entradas_30d:incoming.filter(n=>n.dataISO>=cut).length,emitidas_30d:outgoing.filter(n=>n.dataISO>=cut).length,
       ultimas_entradas:clean(incoming),ultimas_emitidas:clean(outgoing),rascunhos_emitidos:drafts.filter(d=>d.status==='RASCUNHO'&&!d.onlyHomologation).length,
-      notas_pendentes:outgoing.filter(n=>n.status==='pendente').length,certificado:null};
+      notas_pendentes:pending.length,certificado:null};
   }
   if(path==='/api/notas'){
     let rows=await notesView(repo,get('tipo'),params);
@@ -80,8 +96,8 @@ export async function readWindows(repo,path,params,ctx){
     return {itens:drafts.map(d=>({id:d.id,numero:d.label,cliente:d.dest.nome,destinatario:d.dest.nome,cnpj:d.dest.cnpj,data:dateBR(d.updatedAt),valor:d.itens.reduce((s,i)=>s+Number(itemCents(i))/100,0),status:'rascunho',motivo:d.type==='VENDA'?'Venda · rascunho':'Devolução · rascunho',origem_registro:d.origem||'WEB'})),total:drafts.length};
   }
   if(path==='/api/dashboard/detalhes/sem-retorno'){
-    const notes=(await notesView(repo,'saida',params)).filter(n=>n.status==='pendente');
-    return {itens:notes.map(({raw,...n})=>({...n,origem_classificacao:'Histórico copiado',classe_diagnostico:'pendente',motivo:'Conferir o documento original; não foi feita consulta à SEFAZ.',motivo_tecnico:'Situação copiada do Windows',origem_registro:'WINDOWS'})),total:notes.length};
+    const notes=await pendingFiscalNotes(repo,await notesView(repo,'saida',params),parseXML);
+    return {itens:notes.map(({note:{raw,...n},classification:c,evidence:e})=>({...n,empresa:'RH Comércio',destinatario:n.cliente,situacao_local:raw.situacao,origem_classificacao:e.xml_encontrado?'banco_local_e_xml_local':'banco_local',classe_diagnostico:c.classe,motivo:c.motivo,motivo_tecnico:c.codigo,xml_encontrado:e.xml_encontrado,ultimo_codigo_status:e.codigo_status||'',ultimo_motivo:e.motivo_status||raw.situacao||'',ultima_ocorrencia:dateBR(raw.dtaemi),origem_registro:'WINDOWS'})),total:notes.length};
   }
   if(path==='/api/cadastros'||path==='/api/cadastros/resumo'){
     const {sources,config,...view}=await catalogView(repo,params);return path.endsWith('/resumo')?{resumo:view.resumo}:view;

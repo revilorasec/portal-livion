@@ -3,7 +3,7 @@ import { readWindows, documentInfo } from './rhcs-read.mjs';
 import { writeWindows } from './rhcs-write.mjs';
 const ORIGINS=new Set(['https://portal.livionsolutions.com.br','https://revilorasec.github.io']);
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-export function createWindowsHandler({contextProvider,repositoryFactory,pdfGenerator,extendedRead,extendedWrite,now=()=>new Date().toISOString()}){
+export function createWindowsHandler({contextProvider,repositoryFactory,pdfGenerator,extendedRead,extendedWrite,parseXML,now=()=>new Date().toISOString()}){
   return async req=>{
     const origin=req.headers.get('origin'),headers={'Cache-Control':'no-store',Vary:'Origin','Content-Type':'application/json',
       'Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'authorization,content-type,x-olv-request-id','Access-Control-Expose-Headers':'Content-Disposition'};
@@ -38,7 +38,7 @@ export function createWindowsHandler({contextProvider,repositoryFactory,pdfGener
         const extra=extendedRead?await extendedRead(repo,path,params,ctx):undefined;
         if(extra instanceof Response)return new Response(extra.body,{status:extra.status,headers:{...headers,...Object.fromEntries(extra.headers),'X-Content-Type-Options':'nosniff'}});
         if(extra!==undefined)return reply(200,extra);
-        const data=await readWindows(repo,path,params,ctx);if(data!==undefined)return reply(200,data);
+        const data=await readWindows(repo,path,params,ctx,{parseXML});if(data!==undefined)return reply(200,data);
       }else{
         if(path==='/api/sessao/heartbeat')return reply(200,{pode_editar:true,coordenador_disponivel:true,tipo_cliente:'web'});
         const action=path.startsWith('/api/fiscal/')?'visualizar':/\/cadastros|\/clientes|\/transportadoras|\/fornecedores|\/naturezas|preferencias-transportadoras/.test(path)?'cadastros':'editar_rascunhos';

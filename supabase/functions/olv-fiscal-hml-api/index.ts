@@ -42,7 +42,7 @@ const getNFSeConfig=async(metadataOnly:boolean)=>{const repo=new RhcsRepository(
 const wire=createFiscalWire({createClient,parseXML,buildXML,nfseTransport:createNFSeTransport({getConfig:()=>getNFSeConfig(false)})});
 const fiscal=createFiscalService({SignedXml,wire,fiscalHistory:createFiscalHistory({wire,parseXML}),fiscalActions:createFiscalActions({SignedXml,wire,parseXML,buildXML,pdfGenerator:createFiscalActionPDF(PDFLib)}),nfseTransportReady:async()=>!!(await getNFSeConfig(true))?.configured,pdfGenerator:createFiscalPDF(PDFLib,bwip,parseXML),migrateDocuments:createDocumentMigration({readZip:(bytes:Uint8Array)=>JSZip.loadAsync(bytes)})});
 const extensions=createExtensions({parseXML,forge,readWorkbook,fiscal,testSefaz:createSefazStatus({parseXML,createClient})});
-const windows=createWindowsHandler({contextProvider,repositoryFactory:()=>new RhcsRepository(url,key),pdfGenerator:createDraftPDF(PDFLib),...extensions});
+const windows=createWindowsHandler({contextProvider,repositoryFactory:()=>new RhcsRepository(url,key),pdfGenerator:createDraftPDF(PDFLib),parseXML,...extensions});
 const legacy=createHandler({contextProvider});
 Deno.serve(req=>{
   const path=new URL(req.url).pathname;
