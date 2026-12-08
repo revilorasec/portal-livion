@@ -32,9 +32,9 @@ export function rtcItem(profile,payload,item,index,cents,{issuedAt,crt='1'}={}){
 }
 export function rtcTotals(items){
  const sum=key=>items.reduce((total,i)=>total+i[key],0n),v=k=>money(sum(k));
- // For CST 410 the calculation group is forbidden, and no IBSCBSTot is emitted
- // when every item is non-taxed (same indicator as the official CST table).
- if(items.every(i=>i.cst==='410'))return '';
+ // CST 410 forbids the ITEM calculation group. The document totals remain
+ // required when IBSCBS is present (SEFAZ validation 1119), even when all zero.
+ if(!items.length)return '';
  const part=(name,key)=>'<'+name+'>'+tag('vDif','0.00')+tag('vDevTrib','0.00')+tag(key,v(key==='vIBSUF'?'uf':'municipal'))+'</'+name+'>';
  return '<IBSCBSTot>'+tag('vBCIBSCBS',v('base'))+'<gIBS>'+part('gIBSUF','vIBSUF')+part('gIBSMun','vIBSMun')+tag('vIBS',money(sum('uf')+sum('municipal')))+tag('vCredPres','0.00')+tag('vCredPresCondSus','0.00')+'</gIBS><gCBS>'+tag('vDif','0.00')+tag('vDevTrib','0.00')+tag('vCBS',v('cbs'))+tag('vCredPres','0.00')+tag('vCredPresCondSus','0.00')+'</gCBS></IBSCBSTot>';
 }

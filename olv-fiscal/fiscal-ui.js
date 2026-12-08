@@ -22,7 +22,7 @@
   const validate=document.createElement('button');validate.type='button';validate.className='btn btn-claro';validate.textContent='Conferir dados sem transmitir';validate.id='fiscalValidate';$f('modalAcoes').insertBefore(validate,$f('modalAcoes').lastElementChild);validate.onclick=async()=>{if(!$f('fiscalNfeForm').reportValidity())return;validate.disabled=true;try{await apiPost('/api/fiscal/validar',{kind:'NFE',source_id:id,fiscal:readProfile()});$f('fiscalNfeStatus').textContent='Campos e estrutura conferidos. Nenhuma nota foi transmitida.';}catch(error){$f('fiscalNfeStatus').textContent=error.message;}finally{validate.disabled=false;}};
   $f('fiscalNfeForm').onsubmit=async event=>{event.preventDefault();const button=event.submitter,output=$f('fiscalNfeStatus'),environment=Number($f('fiscalEnvironment').value);if(environment===1&&!confirm('Emitir uma NOTA FISCAL REAL para '+draft.dest.nome+'? Confira os dados antes de confirmar.'))return;
    button.disabled=true;output.textContent='Assinando e transmitindo. Aguarde a confirmação do Fisco…';try{const profile=readProfile();
-    await apiPost('/api/rascunho/'+id,{fiscal:profile});const doc=await apiPost('/api/fiscal/emitir',{kind:'NFE',source_id:id,environment,fiscal:profile});output.innerHTML=result(doc);cfgCache=null;
+    await apiPost('/api/rascunho/'+id,{fiscal:profile});const doc=await apiPost('/api/fiscal/emitir',{kind:'NFE',source_id:id,environment,fiscal:profile});output.innerHTML=result(doc);cfgCache=null;if(draft.onlyHomologation&&$f('fiscalTestStatus'))$f('fiscalTestStatus').textContent='Resultado da tentativa em homologação: '+doc.status+'.';
    }catch(error){output.textContent=error.message;}finally{button.disabled=false;}
   };
  }

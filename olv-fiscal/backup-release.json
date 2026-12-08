@@ -70,8 +70,8 @@
     },
     {
       "path": "olv-fiscal/backup-verify.mjs",
-      "bytes": 2831,
-      "sha256": "272b2fb90bd68c762b52ce2d7bed9622e64f5d203516226f7d430504b395f470"
+      "bytes": 3034,
+      "sha256": "255335a3d4559637838feaa1bef40b23ca2142dfa6a8efd7bea0fbf8151972e2"
     },
     {
       "path": "olv-fiscal/desktop-portal.js",
@@ -125,18 +125,18 @@
     },
     {
       "path": "olv-fiscal/fiscal-rtc.mjs",
-      "bytes": 4353,
-      "sha256": "4a7948831a638052d75cd9c045b5ba5ebc1b8eea13f6f10a2e1b161ef84eb98f"
+      "bytes": 4336,
+      "sha256": "0e195122d484f01c50b91e1dece239db7703c6895358f99da0d7ff92c378d235"
     },
     {
       "path": "olv-fiscal/fiscal-service.mjs",
-      "bytes": 16108,
-      "sha256": "91bd607045770c95cf0c4d0c4ad54c1835196a9d7278b58dee28f16c4a4ad686"
+      "bytes": 16137,
+      "sha256": "7f10a2b4278529c158837e5f457f0130ab41e13273981687e95884669667fcbe"
     },
     {
       "path": "olv-fiscal/fiscal-ui.js",
-      "bytes": 21993,
-      "sha256": "87ad501896a890141bdd0552d38f101309c5f1e53c63e1e8a9796474e192d921"
+      "bytes": 22137,
+      "sha256": "2cd78e1683de7bfe69bbb4a7cd492c99ed54f73d6196a03289eb1cf218c0823c"
     },
     {
       "path": "olv-fiscal/fiscal-wire.mjs",
@@ -161,7 +161,7 @@
     {
       "path": "olv-fiscal/index.html",
       "bytes": 7148,
-      "sha256": "846f77976fd533b38ec93a96822b9a8579af9b4b9686b9b1ef05d483994d380a"
+      "sha256": "bae81dff388b258cf4b73ca32253f72a550e873842bf37ccb8c70960058ed8b5"
     },
     {
       "path": "olv-fiscal/nfse-node/README.md",

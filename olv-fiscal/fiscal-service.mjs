@@ -37,7 +37,7 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
   if(environment===1&&kind==='NFE'){const numbering=await nextNFe(repo);if(start<numbering.proxima_nfe)start=numbering.proxima_nfe;}
   const cert=await credential(repo,issuer),now=new Date().toISOString();
   build(kind,{issuer,payload,number:1,series,environment,cnf:12345678,issuedAt:issuerDate(now)});
-  const packet={issuer,payload,...(kind==='NFSE'?{xmlVersion:environment===2?'1.02':'1.01'}:{})};
+  const packet={issuer,payload,...(kind==='NFSE'?{xmlVersion:environment===2?'1.02':'1.01'}:{xmlVersion:'RTC-2026-12-08-2'})};
   let doc=await repo.fiscalReserve({p_kind:kind,p_environment:environment,p_series:series,p_source_id:String(body.source_id),p_payload:packet,p_payload_hash:await sha(JSON.stringify(packet)),p_actor:context.actor,p_start:start});
   if(doc.status==='PREPARADO'){
    const built=build(kind,{issuer:doc.payload.issuer,payload:doc.payload.payload,number:doc.number,series:doc.series,environment:doc.environment,cnf:doc.cnf,issuedAt:issuerDate(doc.issued_at)});
