@@ -4,7 +4,7 @@ insert into public.portal_apps
 values
   ('olv-fiscal','OLV Fiscal RHCS',
    'Gestão fiscal exclusiva da RH Comércio · NF-e e NFS-e.',
-   '▤','Fiscal','./olv-fiscal/index.html?v=0.3.0',true,'INTERNO','["INTERNO"]'::jsonb,
+   '▤','Fiscal','./olv-fiscal/index.html?v=0.3.1',true,'INTERNO','["INTERNO"]'::jsonb,
    '["RHCS"]'::jsonb,
    '[{"key":"olv-fiscal.visualizar","label":"Consultar rascunhos e histórico"},
      {"key":"olv-fiscal.editar_rascunhos","label":"Criar e editar rascunhos"},

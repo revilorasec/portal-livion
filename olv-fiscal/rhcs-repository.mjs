@@ -12,7 +12,7 @@ export class RhcsRepository {
     if(!response.ok){
       const error=await response.json().catch(()=>({}));
       if(/REVISION_CONFLICT|REQUEST_CONFLICT|FISCAL_LOCKED/.test(error.message||''))throw new AppError(409,'REVISION_CONFLICT','A operação foi atualizada ou já está em processamento. Consulte a situação antes de reenviar.');
-      throw new AppError(503,'RHCS_STORAGE','O armazenamento do OLV Fiscal RHCS não respondeu.');
+      throw new AppError(503,'RHCS_STORAGE','O armazenamento do OLV Fiscal RHCS não respondeu (HTTP '+response.status+' / '+String(error.code||'SEM_CODIGO').replace(/[^A-Z0-9_]/g,'').slice(0,30)+').');
     }
     return response;
   }

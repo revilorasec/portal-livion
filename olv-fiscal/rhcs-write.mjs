@@ -13,7 +13,7 @@ export async function transaction(repo,keys,operation,context){
   const before=await Promise.all(keys.map(key=>repo.get(key,{fresh:true})));
   const data=Object.fromEntries(before.map(row=>[row.key,structuredClone(row.data)]));
   const result=await operation(data);
-  return repo.commit(before.map(row=>({key:row.key,revision:row.revision,data:data[row.key]})),{...context,result});
+  return repo.commit(before.map(row=>({key:row.key,revision:row.revision,...(JSON.stringify(row.data)===JSON.stringify(data[row.key])?{}:{data:data[row.key]})})),{...context,result});
 }
 function validCatalogItem(body){
   if(!text(body.nome))fail('Informe o nome do cadastro.');

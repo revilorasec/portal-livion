@@ -76,7 +76,7 @@ export async function readWindows(repo,path,params,ctx){
   if(path==='/api/notas/naturezas')return {itens:[...new Set((await repo.data('GNFE')).map(r=>text(r.naturezaop)).filter(Boolean))].sort().map(n=>({valor:n,rotulo:n}))};
   const detail=path.match(/^\/api\/nota\/(entrada|saida)\/(\d+)$/);if(detail){const note=await noteDetail(repo,detail[1],Number(detail[2]));note.pode_cancelar_nfe=!!note.fiscal_document_id&&allowed(ctx,'RHCS','eventos');return note;}
   if(path==='/api/dashboard/detalhes/rascunhos'){
-    const drafts=(await repo.data('webDrafts')).filter(d=>d.status==='RASCUNHO').filter(d=>!get('q')||normalize(JSON.stringify(d)).includes(normalize(get('q'))));
+    const drafts=(await repo.data('webDrafts')).filter(d=>d.status==='RASCUNHO'&&!d.onlyHomologation).filter(d=>!get('q')||normalize(JSON.stringify(d)).includes(normalize(get('q'))));
     return {itens:drafts.map(d=>({id:d.id,numero:d.label,cliente:d.dest.nome,destinatario:d.dest.nome,cnpj:d.dest.cnpj,data:dateBR(d.updatedAt),valor:d.itens.reduce((s,i)=>s+Number(itemCents(i))/100,0),status:'rascunho',motivo:d.type==='VENDA'?'Venda · rascunho':'Devolução · rascunho',origem_registro:d.origem||'WEB'})),total:drafts.length};
   }
   if(path==='/api/dashboard/detalhes/sem-retorno'){

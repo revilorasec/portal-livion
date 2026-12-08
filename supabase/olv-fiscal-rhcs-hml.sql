@@ -30,6 +30,7 @@ declare
   current_revision bigint;
   previous public.olv_rhcs_hml_audit%rowtype;
   changed text[] := '{}';
+  checked text[] := '{}';
 begin
   if p_changes is null or jsonb_typeof(p_changes) <> 'array' or jsonb_array_length(p_changes) not between 1 and 12
     or length(p_actor) not between 1 and 320 or length(p_fingerprint) <> 64 then
@@ -45,15 +46,18 @@ begin
     return jsonb_build_object('ok', true, 'replayed', true, 'result', previous.result);
   end if;
   for item in select value from jsonb_array_elements(p_changes) order by value->>'key' loop
-    if item->>'key' = any(changed) then raise exception 'DUPLICATE_KEY'; end if;
+    if item->>'key' = any(checked) then raise exception 'DUPLICATE_KEY'; end if;
     select revision into current_revision from public.olv_rhcs_hml_collections
       where key = item->>'key' for update;
     if not found or current_revision <> (item->>'revision')::bigint then
       raise exception 'REVISION_CONFLICT';
     end if;
-    update public.olv_rhcs_hml_collections set data = item->'data', revision = revision + 1, updated_at = now()
-      where key = item->>'key';
-    changed := array_append(changed,item->>'key');
+    checked := array_append(checked,item->>'key');
+    if item ? 'data' then
+      update public.olv_rhcs_hml_collections set data = item->'data', revision = revision + 1, updated_at = now()
+        where key = item->>'key';
+      changed := array_append(changed,item->>'key');
+    end if;
   end loop;
   insert into public.olv_rhcs_hml_audit(request_id,actor,fingerprint,action,changed_keys,result)
     values(p_request_id,p_actor,p_fingerprint,p_action,changed,p_result);
@@ -67,3 +71,4 @@ insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('olv-rhcs-hml','olv-rhcs-hml',false,33554432,
   array['application/pdf','application/xml','text/xml','application/json','application/gzip','application/octet-stream'])
 on conflict (id) do nothing;
+
