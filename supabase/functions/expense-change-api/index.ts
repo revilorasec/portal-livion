@@ -1,0 +1,60 @@
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
+const TENANT='911e1aee-070e-421b-ae71-439f01c2263e',CLIENT='88cf5cba-9f67-467d-8a51-9638200bed52',APP='despesas-reembolsos';
+const ORIGINS=new Set(['https://portal.livionsolutions.com.br','https://revilorasec.github.io','http://localhost:3000','http://localhost:5173']);
+const headers=(o:string|null)=>({'Access-Control-Allow-Origin':o&&ORIGINS.has(o)?o:'https://portal.livionsolutions.com.br','Vary':'Origin','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'POST,OPTIONS','content-type':'application/json','cache-control':'no-store'});
+const reply=(o:string|null,s:number,x:any)=>new Response(JSON.stringify(x),{status:s,headers:headers(o)});
+function jwt(t:string){try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch{return{}}}
+async function auth(req:Request){const t=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,''),c=jwt(t);if(!t||c.tid!==TENANT||(c.azp!==CLIENT&&c.appid!==CLIENT))throw Error('UNAUTHORIZED');const g=await fetch('https://graph.microsoft.com/v1.0/me?$select=id,mail,userPrincipalName',{headers:{authorization:`Bearer ${t}`}});if(!g.ok)throw Error('UNAUTHORIZED');const me=await g.json(),email=String(me.mail||me.userPrincipalName||'').trim().toLowerCase();let q=await db.from('portal_users').select('*').eq('microsoft_id',String(me.id)).maybeSingle();if(!q.data)q=await db.from('portal_users').select('*').ilike('email',email).maybeSingle();const u=q.data,admin=u?.profile==='ADMINISTRADOR',apps=Array.isArray(u?.apps)?u.apps:[],actions=Array.isArray(u?.actions)?u.actions:[];if(!u?.active||String(u.user_type||'').toUpperCase()!=='INTERNO'||(!admin&&!apps.includes(APP)))throw Error('FORBIDDEN');return{u,email,admin,actions,portalCompanies:Array.isArray(u.companies)?u.companies:[]}}
+const can=(a:any,k:string)=>a.admin||a.actions.includes(k);
+async function userCompanies(a:any){if(a.admin){const q=await db.from('expense_companies').select('company_key').eq('active',true);return(q.data||[]).map((x:any)=>x.company_key)}const roles=await db.from('expense_user_company_roles').select('company_key').eq('portal_user_id',a.u.id).eq('active',true);return[...new Set([...a.portalCompanies,...(roles.data||[]).map((x:any)=>x.company_key)])].filter(Boolean)}
+async function scope(a:any,key:string){if(!(await userCompanies(a)).includes(key))throw Error('FORBIDDEN_COMPANY')}
+async function audit(a:any,e:any,action:string,oldv:any,newv:any,why:string|null=null){await db.from('expense_audit').insert({company_key:e.company_key,entity_type:'EXPENSE',entity_id:e.expense_id,actor_user_id:a.u.id,actor_email:a.email,action,old_values:oldv,new_values:newv,justification:why,request_id:crypto.randomUUID()})}
+function lockedForMoney(e:any){return Number(e.reimbursed_amount||0)>0||['PARCIALMENTE_REEMBOLSADA','REEMBOLSADA','CANCELADA'].includes(String(e.status||''))}
+async function change(a:any,b:any){const id=String(b.expense_id||''),action=String(b.action||'').toUpperCase(),reason=String(b.reason||'').trim();if(!id)throw Error('EXPENSE_REQUIRED');const q=await db.from('expense_expenses').select('*').eq('expense_id',id).maybeSingle();if(q.error||!q.data)throw Error('NOT_FOUND');const e=q.data;await scope(a,e.company_key);const owner=Number(e.paid_by_user_id)===Number(a.u.id),manager=a.admin||can(a,'despesas.administrar');if(!owner&&!a.admin)throw Error('FORBIDDEN');const now=new Date().toISOString();
+ if(action==='REQUEST_EDIT'){
+   if(!owner)throw Error('FORBIDDEN');if(lockedForMoney(e))throw Error('LOCKED_EXPENSE');if(['RASCUNHO','AJUSTE_SOLICITADO'].includes(e.status))throw Error('EDIT_ALREADY_AVAILABLE');if(e.reimbursable===false&&e.status==='REGISTRADA')throw Error('DIRECT_EDIT_AVAILABLE');if(e.modification_state!=='NONE')throw Error('REQUEST_ALREADY_EXISTS');
+   const patch={modification_state:'EDIT_REQUESTED',modification_reason:reason||null,modification_requested_by:a.u.id,modification_requested_at:now,modification_decided_by:null,modification_decided_at:null,updated_at:now,version:Number(e.version||0)+1};const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;await audit(a,e,'REQUEST_EDIT',{modification_state:e.modification_state},patch,reason||null);return{ok:true,expense:r.data};
+ }
+ if(action==='REQUEST_DELETE'){
+   if(!owner)throw Error('FORBIDDEN');if(lockedForMoney(e))throw Error('LOCKED_EXPENSE');if(e.status==='RASCUNHO'||(e.reimbursable===false&&e.status==='REGISTRADA'))throw Error('DIRECT_DELETE_AVAILABLE');if(e.modification_state!=='NONE')throw Error('REQUEST_ALREADY_EXISTS');
+   const patch={modification_state:'DELETE_REQUESTED',modification_reason:reason||null,modification_requested_by:a.u.id,modification_requested_at:now,modification_decided_by:null,modification_decided_at:null,updated_at:now,version:Number(e.version||0)+1};const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;await audit(a,e,'REQUEST_DELETE',{modification_state:e.modification_state},patch,reason||null);return{ok:true,expense:r.data};
+ }
+ if(action==='CANCEL_REQUEST'){
+   if(!owner||!['EDIT_REQUESTED','DELETE_REQUESTED'].includes(e.modification_state))throw Error('FORBIDDEN');const patch={modification_state:'NONE',modification_reason:null,modification_requested_by:null,modification_requested_at:null,modification_decided_by:null,modification_decided_at:null,updated_at:now,version:Number(e.version||0)+1};const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;await audit(a,e,'CANCEL_MODIFICATION_REQUEST',{modification_state:e.modification_state},patch);return{ok:true,expense:r.data};
+ }
+ if(action==='GRANT_EDIT'){
+   if(!manager)throw Error('FORBIDDEN');if(lockedForMoney(e))throw Error('LOCKED_EXPENSE');const patch:any={status:e.reimbursable===false&&e.status==='REGISTRADA'?'RASCUNHO':'AJUSTE_SOLICITADO',modification_state:'EDIT_GRANTED',modification_reason:e.modification_reason||reason||null,modification_decided_by:a.u.id,modification_decided_at:now,updated_at:now,version:Number(e.version||0)+1};if(e.approved_amount!=null&&Number(e.reimbursed_amount||0)===0){patch.approved_amount=null;patch.approved_at=null;patch.pending_amount=e.reimbursable===false?0:Number(e.requested_amount||0)}const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;await audit(a,e,'GRANT_EDIT',{status:e.status,modification_state:e.modification_state,approved_amount:e.approved_amount},patch,reason||e.modification_reason||null);return{ok:true,expense:r.data};
+ }
+ if(action==='DENY_REQUEST'){
+   if(!manager||!['EDIT_REQUESTED','DELETE_REQUESTED'].includes(e.modification_state))throw Error('FORBIDDEN');const prev=e.modification_state,patch={modification_state:'NONE',modification_reason:null,modification_requested_by:null,modification_requested_at:null,modification_decided_by:a.u.id,modification_decided_at:now,updated_at:now,version:Number(e.version||0)+1};const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;await audit(a,e,'DENY_'+prev,{modification_state:prev},patch,reason||null);return{ok:true,expense:r.data};
+ }
+ if(action==='APPROVE_DELETE'){
+   if(!manager||e.modification_state!=='DELETE_REQUESTED')throw Error('FORBIDDEN');if(lockedForMoney(e))throw Error('LOCKED_EXPENSE');const patch={status:'CANCELADA',cancelled_at:now,modification_state:'NONE',modification_reason:null,modification_decided_by:a.u.id,modification_decided_at:now,pending_amount:0,updated_at:now,version:Number(e.version||0)+1};const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;await audit(a,e,'APPROVE_DELETE',{status:e.status,modification_state:e.modification_state},patch,reason||e.modification_reason||null);return{ok:true,expense:r.data};
+ }
+ if(action==='DIRECT_CANCEL'){
+   if(!owner&&!manager)throw Error('FORBIDDEN');if(lockedForMoney(e))throw Error('LOCKED_EXPENSE');const direct=e.status==='RASCUNHO'||(e.reimbursable===false&&e.status==='REGISTRADA');if(!direct)throw Error('DELETE_REQUEST_REQUIRED');const patch={status:'CANCELADA',cancelled_at:now,modification_state:'NONE',modification_reason:null,pending_amount:0,updated_at:now,version:Number(e.version||0)+1};const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;await audit(a,e,'DIRECT_CANCEL',{status:e.status},patch,reason||null);return{ok:true,expense:r.data};
+ }
+ if(action==='FORCE_DELETE'){
+   const allowed=a.admin||can(a,'despesas.excluir_qualquer_registro');if(!allowed)throw Error('FORBIDDEN');
+   if(Number(e.reimbursed_amount||0)>0)throw Error('LOCKED_EXPENSE');
+   const ri=await db.from('expense_reimbursement_items').select('expense_id',{count:'exact',head:true}).eq('expense_id',id);if(ri.error)throw ri.error;if((ri.count||0)>0)throw Error('LOCKED_EXPENSE');
+   const at=await db.from('expense_attachments').select('*').eq('expense_id',id);if(at.error)throw at.error;
+   for(const x of at.data||[]){if(x.bucket&&x.object_path){const sr=await db.storage.from(x.bucket).remove([x.object_path]);if(sr.error)console.warn('attachment remove',sr.error)}}
+   const ad=await db.from('expense_attachments').delete().eq('expense_id',id);if(ad.error)throw ad.error;
+   const rv=await db.from('expense_reviews').delete().eq('expense_id',id);if(rv.error)throw rv.error;
+   const ps=await db.from('expense_payment_schedule').delete().eq('expense_id',id);if(ps.error)throw ps.error;
+   await audit(a,e,'FORCE_DELETE',e,null,reason||'Exclusão definitiva por permissão');
+   const del=await db.from('expense_expenses').delete().eq('expense_id',id);if(del.error)throw del.error;
+   return{ok:true,deleted:true,expense_id:id};
+ }
+ if(action==='OPEN_DIRECT_EDIT'){
+   if(!owner&&!manager)throw Error('FORBIDDEN');if(lockedForMoney(e))throw Error('LOCKED_EXPENSE');if(!(e.reimbursable===false&&e.status==='REGISTRADA'))throw Error('DIRECT_EDIT_NOT_AVAILABLE');const patch={status:'RASCUNHO',modification_state:'EDIT_GRANTED',modification_reason:reason||'Correção de despesa registrada',modification_requested_by:a.u.id,modification_requested_at:now,modification_decided_by:a.u.id,modification_decided_at:now,updated_at:now,version:Number(e.version||0)+1};const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;await audit(a,e,'OPEN_DIRECT_EDIT',{status:e.status},patch,reason||null);return{ok:true,expense:r.data};
+ }
+ if(action==='COMPLETE_EDIT'){
+   if(e.modification_state!=='EDIT_GRANTED')return{ok:true,expense:e};if(!owner&&!manager)throw Error('FORBIDDEN');const patch={modification_state:'NONE',modification_reason:null,modification_requested_by:null,modification_requested_at:null,modification_decided_by:null,modification_decided_at:null,updated_at:now,version:Number(e.version||0)+1};const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;await audit(a,e,'COMPLETE_EDIT',{modification_state:e.modification_state},patch);return{ok:true,expense:r.data};
+ }
+ throw Error('INVALID_ACTION');
+}
+Deno.serve(async req=>{const o=req.headers.get('origin');if(req.method==='OPTIONS')return new Response(null,{status:204,headers:headers(o)});try{const a=await auth(req),u=new URL(req.url),base='/expense-change-api',i=u.pathname.indexOf(base),p=i>=0?u.pathname.slice(i+base.length)||'/':'/';if(p==='/change'&&req.method==='POST')return reply(o,200,await change(a,await req.json()));return reply(o,404,{error:'NOT_FOUND'})}catch(e){const m=String((e as any)?.message||e),s=m.includes('UNAUTHORIZED')?401:m.includes('FORBIDDEN')?403:m.includes('NOT_FOUND')?404:400;console.error(e);return reply(o,s,{error:m})}});
+

@@ -36,6 +36,6 @@ test('Cesar Oliver sees every eligible payer',()=>{
 
 test('frontend and backend both enforce the Cesar-only exception',()=>{
   assert.match(source,/paid_by_user_id:canSelectAnyPayer\(\)\?\$\('ePaidBy'\)\.value:B\.user\.id/);
-  assert.match(backend,/canAssignPayer=String\(a\.email\|\|''\)\.trim\(\)\.toLowerCase\(\)===ALL_PAYERS_EMAIL/);
+  assert.match(backend,/canAssignPayer=a\.admin&&String\(a\.email\|\|''\)\.trim\(\)\.toLowerCase\(\)===ALL_PAYERS_EMAIL/);
   assert.match(backend,/const paidBy=canAssignPayer&&b\.paid_by_user_id\?Number\(b\.paid_by_user_id\):a\.u\.id/);
 });

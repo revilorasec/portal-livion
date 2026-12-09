@@ -1,6 +1,6 @@
 // Reimbursement queues use the existing expense ledger and private attachments API.
 function approvedReimbursementExpenses() {
-  return expenses.filter(x => x.reimbursable && Number(x.pending_amount) > 0 &&
+  return (typeof overviewRows==='function'?overviewRows():expenses).filter(x => x.reimbursable && Number(x.pending_amount) > 0 &&
     ['APROVADA', 'AGUARDANDO_REEMBOLSO', 'PARCIALMENTE_REEMBOLSADA'].includes(x.status) &&
     (!x.modification_state || x.modification_state === 'NONE'));
 }
@@ -19,7 +19,7 @@ function reimbursementPeople(target, rows, key, amount, open, empty) {
   $(target).querySelectorAll('[data-person-index]').forEach(el => el.onclick = () => open(groups[Number(el.dataset.personIndex)].id));
 }
 function renderApprovals() {
-  const rows = expenses.filter(x => ['ENVIADA_PARA_APROVACAO', 'EM_ANALISE'].includes(x.status) || ['EDIT_REQUESTED', 'DELETE_REQUESTED'].includes(x.modification_state));
+  const rows = (typeof overviewRows==='function'?overviewRows():expenses).filter(x => ['ENVIADA_PARA_APROVACAO', 'EM_ANALISE'].includes(x.status) || ['EDIT_REQUESTED', 'DELETE_REQUESTED'].includes(x.modification_state));
   reimbursementPeople('approvalList', rows, 'paid_by_user_id', 'requested_amount', id => {
     $('modalTitle').textContent = 'Aprovações · ' + user(id);
     $('modalBody').innerHTML = rows.filter(x => String(x.paid_by_user_id) === id).map((x, i) => `<button class="rowcard person-queue ${expenseVisualClass(x)}" data-approval-id="${esc(x.expense_id)}"><span><b>${esc(x.description)}</b><br><small>${esc(company(x.company_key))} · ${dt(x.incurred_at)} · ${expenseBadges(x)}</small></span><b>${money(x.requested_amount)}</b></button>`).join('');
@@ -31,7 +31,7 @@ function renderApprovals() {
 }
 function renderReimbursements() {
   reimbursementPeople('reimbList', approvedReimbursementExpenses(), 'paid_by_user_id', 'pending_amount', id => openReimbursementPerson(id), 'Nenhum reembolso aprovado pendente.');
-  reimbursementPeople('paidList', reimbursements, 'payee_user_id', 'payment_amount', id => openReimbursementPerson(id, true), 'Nenhum pagamento registrado.');
+  reimbursementPeople('paidList', typeof overviewPayments==='function'?overviewPayments():reimbursements, 'payee_user_id', 'payment_amount', id => openReimbursementPerson(id, true), 'Nenhum pagamento registrado.');
 }
 function reimbursementPurchaseRows(rows) {
   return rows.map(x => ({
@@ -60,14 +60,15 @@ function reimbursementPaidRows(payments) {
   }));
 }
 function reimbursementReport(id, paid, pdf = false) {
+  if(typeof guardExpensePerson==='function'&&!guardExpensePerson(id))return;
   if (!B.permissions.export) return;
-  const rows = paid ? reimbursementPaidRows(reimbursements.filter(r => String(r.payee_user_id) === String(id))) : reimbursementPurchaseRows(approvedReimbursementExpenses().filter(x => String(x.paid_by_user_id) === String(id)));
+  const rows = paid ? reimbursementPaidRows((typeof overviewPayments==='function'?overviewPayments():reimbursements).filter(r => String(r.payee_user_id) === String(id))) : reimbursementPurchaseRows(approvedReimbursementExpenses().filter(x => String(x.paid_by_user_id) === String(id)));
   const title = (paid ? 'Pagamentos' : 'Reembolso aprovado') + ' · ' + user(id);
   if (!pdf) {
     const wb = XLSX.utils.book_new(), sheet = XLSX.utils.json_to_sheet(rows);
     sheet['!cols'] = Object.keys(rows[0] || {}).map(() => ({wch: 24}));
     XLSX.utils.book_append_sheet(wb, sheet, paid ? 'Pagamentos' : 'Reembolso aprovado');
-    const summary = [{Pessoa: user(id), Etapa: paid ? 'Pago' : 'Reembolso aprovado', 'Total (R$)': (paid ? reimbursements.filter(r => String(r.payee_user_id) === String(id)).reduce((s,r)=>s+Math.round(Number(r.payment_amount)*100),0) : approvedReimbursementExpenses().filter(x=>String(x.paid_by_user_id)===String(id)).reduce((s,x)=>s+Math.round(Number(x.pending_amount)*100),0))/100}];
+    const summary = [{Pessoa: user(id), Etapa: paid ? 'Pago' : 'Reembolso aprovado', 'Total (R$)': (paid ? (typeof overviewPayments==='function'?overviewPayments():reimbursements).filter(r => String(r.payee_user_id) === String(id)).reduce((s,r)=>s+Math.round(Number(r.payment_amount)*100),0) : approvedReimbursementExpenses().filter(x=>String(x.paid_by_user_id)===String(id)).reduce((s,x)=>s+Math.round(Number(x.pending_amount)*100),0))/100}];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), 'Resumo');
     XLSX.writeFile(wb, `${paid ? 'Pago' : 'Reembolso_Aprovado'}_${String(user(id)).replace(/[^\p{L}\p{N} _-]/gu, '_')}.xlsx`);
     return;
@@ -82,8 +83,9 @@ function paymentProofLinks(r) {
   return (r.attachments || []).filter(a => a.url).map(a => `<a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener">Comprovante: ${esc(a.original_name || 'Abrir')}</a>`).join('') || '<p class="payment-note">Comprovante não anexado.</p>';
 }
 function openReimbursementPerson(id, paid = false) {
+  if(typeof guardExpensePerson==='function'&&!guardExpensePerson(id))return;
   const rows = approvedReimbursementExpenses().filter(x => String(x.paid_by_user_id) === String(id));
-  const payments = reimbursements.filter(r => String(r.payee_user_id) === String(id));
+  const payments = (typeof overviewPayments==='function'?overviewPayments():reimbursements).filter(r => String(r.payee_user_id) === String(id));
   $('modalTitle').textContent = (paid ? 'Pago' : 'Reembolso aprovado') + ' · ' + user(id);
   $('modalBody').innerHTML = paid ? payments.map(r => `<article class="card"><h4>${dt(r.paid_at)} · ${money(r.payment_amount)}</h4><p>${esc(company(r.company_key))} · ${esc(r.payment_method || '')} · ${esc(r.bank_name || '')}</p><p>Transação: ${esc(r.transaction_id || '—')}</p>${(r.items || []).map(i => {const x=by(expenses,i.expense_id,'expense_id');return `<button class="rowcard person-queue" data-purchase="${esc(i.expense_id)}" ${x?'':'disabled'}><span>${esc(x?.description || 'Despesa ' + i.expense_id)}<br><small>${x?dt(x.incurred_at):'Detalhes indisponíveis na consulta atual'}</small></span><b>${money(i.amount)}</b></button>`}).join('')}${r.notes?`<p>${esc(r.notes)}</p>`:''}${paymentProofLinks(r)}${B.permissions.reimburse?`<button class="btn" data-proof="${esc(r.reimbursement_id)}">Anexar comprovante</button>`:''}</article>`).join('') : `<p><b>Saldo a reembolsar: ${money(rows.reduce((s,x)=>s+Math.round(Number(x.pending_amount)*100),0)/100)}</b></p>` + rows.map(x => `<article class="card"><h4>${esc(x.description)} · ${money(x.pending_amount)}</h4>${Object.entries(reimbursementPurchaseRows([x])[0]).filter(([k])=>!['Descrição','ID da despesa'].includes(k)).map(([k,v])=>`<p><b>${esc(k)}:</b> ${esc(typeof v==='number'?money(v):v)}</p>`).join('')}<div class="actions">${(x.attachments||[]).filter(a=>a.url).map(a=>`<a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.original_name||'Anexo da compra')}</a>`).join('')}</div></article>`).join('');
   $('modalActions').innerHTML = '<button class="btn" id="queueClose">Fechar</button>' + (B.permissions.export?'<button class="btn" id="queueXlsx">Excel XLSX</button><button class="btn" id="queuePdf">PDF</button>':'') + (!paid && rows.length && B.permissions.reimburse?'<button class="btn good" id="queuePay">Marcar como pago</button>':'');
@@ -166,6 +168,6 @@ function reimbursementForm(personId) {
       button.textContent=paymentId?'Reenviar comprovante':'Tentar novamente';button.disabled=false;$('paymentCancel').disabled=false;alert(e.message);return;
     }
     hideModal();
-    try{await reload();showView('paid');openReimbursementPerson(payload.payee_user_id,true);flash('Pagamento e comprovante registrados.')}catch(e){alert('Pagamento e comprovante salvos. Atualize a tela para consultar o histórico. '+e.message)}
+    try{if(typeof focusRecordedReimbursement==='function')focusRecordedReimbursement(payload.paid_at);await reload();showView('paid');openReimbursementPerson(payload.payee_user_id,true);flash('Pagamento e comprovante registrados.')}catch(e){alert('Pagamento e comprovante salvos. Atualize a tela para consultar o histórico. '+e.message)}
   };
 }

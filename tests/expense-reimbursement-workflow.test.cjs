@@ -6,7 +6,7 @@ const source=readFileSync('expense-reimbursement-workflow.js','utf8');
 test('página carrega o fluxo antes da inicialização e atualiza aprovações ao recarregar',()=>{
   const html=readFileSync('despesas-reembolsos-v2.html','utf8'),main=readFileSync('despesas-reembolsos-v2.js','utf8');
   assert.ok(html.indexOf('expense-reimbursement-workflow.js')<html.indexOf('despesas-reembolsos-v2.js'));
-  assert.match(html,/id="paidList"/);assert.match(html,/data-v="paid"/);
+  assert.match(html,/id="paidList"/);assert.match(html,/id="dashboardPaid"/);
   assert.match(main,/renderEvents\(\);renderApprovals\(\);renderReimbursements\(\)/);
 });
 function setup(){
