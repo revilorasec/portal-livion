@@ -35,18 +35,18 @@ async function change(a:any,b:any){const id=String(b.expense_id||''),action=Stri
  if(action==='DIRECT_CANCEL'){
    if(!owner&&!manager)throw Error('FORBIDDEN');if(lockedForMoney(e))throw Error('LOCKED_EXPENSE');const direct=e.status==='RASCUNHO'||(e.reimbursable===false&&e.status==='REGISTRADA');if(!direct)throw Error('DELETE_REQUEST_REQUIRED');const patch={status:'CANCELADA',cancelled_at:now,modification_state:'NONE',modification_reason:null,pending_amount:0,updated_at:now,version:Number(e.version||0)+1};const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;await audit(a,e,'DIRECT_CANCEL',{status:e.status},patch,reason||null);return{ok:true,expense:r.data};
  }
- if(action==='FORCE_DELETE'){
-   const allowed=a.admin||can(a,'despesas.excluir_qualquer_registro');if(!allowed)throw Error('FORBIDDEN');
-   if(Number(e.reimbursed_amount||0)>0)throw Error('LOCKED_EXPENSE');
+ // Cached clients cannot permanently delete records through the legacy action.
+ if(action==='FORCE_DELETE')throw Error('FORBIDDEN_PERMANENT_DELETE_DISABLED');
+ if(action==='CANCEL_EXPENSE'){
+   if(!can(a,'despesas.excluir_qualquer_registro'))throw Error('FORBIDDEN');
+   if(e.status==='CANCELADA')return{ok:true,expense:e};
+   if(lockedForMoney(e))throw Error('LOCKED_EXPENSE');
+   if(!reason)throw Error('REASON_REQUIRED');
    const ri=await db.from('expense_reimbursement_items').select('expense_id',{count:'exact',head:true}).eq('expense_id',id);if(ri.error)throw ri.error;if((ri.count||0)>0)throw Error('LOCKED_EXPENSE');
-   const at=await db.from('expense_attachments').select('*').eq('expense_id',id);if(at.error)throw at.error;
-   for(const x of at.data||[]){if(x.bucket&&x.object_path){const sr=await db.storage.from(x.bucket).remove([x.object_path]);if(sr.error)console.warn('attachment remove',sr.error)}}
-   const ad=await db.from('expense_attachments').delete().eq('expense_id',id);if(ad.error)throw ad.error;
-   const rv=await db.from('expense_reviews').delete().eq('expense_id',id);if(rv.error)throw rv.error;
-   const ps=await db.from('expense_payment_schedule').delete().eq('expense_id',id);if(ps.error)throw ps.error;
-   await audit(a,e,'FORCE_DELETE',e,null,reason||'Exclusão definitiva por permissão');
-   const del=await db.from('expense_expenses').delete().eq('expense_id',id);if(del.error)throw del.error;
-   return{ok:true,deleted:true,expense_id:id};
+   const ps=await db.from('expense_payment_schedule').select('schedule_id',{count:'exact',head:true}).eq('expense_id',id).gt('reimbursed_amount',0);if(ps.error)throw ps.error;if((ps.count||0)>0)throw Error('LOCKED_EXPENSE');
+   const patch={status:'CANCELADA',cancelled_at:now,modification_state:'NONE',modification_reason:reason,modification_decided_by:a.u.id,modification_decided_at:now,pending_amount:0,updated_at:now,version:Number(e.version||0)+1};
+   const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;
+   await audit(a,e,'CANCEL_EXPENSE',e,{...e,...patch},reason);return{ok:true,expense:r.data};
  }
  if(action==='OPEN_DIRECT_EDIT'){
    if(!owner&&!manager)throw Error('FORBIDDEN');if(lockedForMoney(e))throw Error('LOCKED_EXPENSE');if(!(e.reimbursable===false&&e.status==='REGISTRADA'))throw Error('DIRECT_EDIT_NOT_AVAILABLE');const patch={status:'RASCUNHO',modification_state:'EDIT_GRANTED',modification_reason:reason||'Correção de despesa registrada',modification_requested_by:a.u.id,modification_requested_at:now,modification_decided_by:a.u.id,modification_decided_at:now,updated_at:now,version:Number(e.version||0)+1};const r=await db.from('expense_expenses').update(patch).eq('expense_id',id).select().single();if(r.error)throw r.error;await audit(a,e,'OPEN_DIRECT_EDIT',{status:e.status},patch,reason||null);return{ok:true,expense:r.data};

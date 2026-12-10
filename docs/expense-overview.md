@@ -23,6 +23,12 @@ Somente o perfil `ADMINISTRADOR` consulta dados financeiros de terceiros. Permis
 
 O diretório público ao módulo retorna somente `id` e `name`. Cards alheios são desabilitados. A autorização também se aplica nas APIs de despesas, Dashboard, pagamentos, agenda, alterações e anexos. As exportações usam o conjunto autorizado e validam o titular solicitado. As políticas existentes de RLS e a execução dos procedimentos financeiros por `service_role` foram preservadas.
 
+## Cancelamento com preservação do histórico
+
+Por decisão do usuário, a exclusão definitiva está desativada. A ação legada `FORCE_DELETE` é recusada inclusive para administradores. O botão “Cancelar lançamento” usa `CANCEL_EXPENSE`, mantendo a permissão anterior de exclusão, a restrição por titular e os bloqueios de valores já reembolsados, itens de reembolso e parcelas pagas.
+
+O cancelamento exige motivo, altera o status para `CANCELADA`, zera o saldo pendente e registra auditoria com os valores anteriores, novos valores e a justificativa. A despesa, os anexos, as avaliações e as parcelas permanecem no banco; o lançamento sai dos totais. Esta alteração não cancela registros reais durante a publicação.
+
 ## Verificação realizada
 
 - Testes das regras de soma sem duplicidade, fuso, fronteira do mês, aprovação, saldo, pagamento parcial, filtros e histórico.
