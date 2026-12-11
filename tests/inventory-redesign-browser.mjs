@@ -73,6 +73,15 @@ try{
  assert.ok(await evaluate(`document.documentElement.scrollWidth<=innerWidth`));
  await evaluate(`document.getElementById('fProduct').value='P1';document.getElementById('fQty').value='2';document.getElementById('fParty').value='R1';document.getElementById('fPurpose').value='CONSUMO_INTERNO';document.getElementById('modalSave').click()`);await wait(350);
  assert.ok(await evaluate(`__writes.some(x=>x.p.endsWith('/movement')&&JSON.parse(x.body).movement_type==='SAIDA'&&JSON.parse(x.body).quantity===2)`));
+ await evaluate(`closeModal();manualEntry()`);await wait(200);
+ await evaluate(`(()=>{const input=document.getElementById('manualDanfe'),d=new DataTransfer();d.items.add(new File(['fixture'],'danfe.png',{type:'image/png'}));input.files=d.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);await wait(150);
+ assert.ok(await evaluate(`document.querySelector('.file-picker img:not([hidden])')!==null`));
+ await evaluate(`Array.from(document.querySelectorAll('.file-picker button')).find(x=>x.textContent==='Remover seleção').click()`);
+ assert.equal(await evaluate(`document.getElementById('manualDanfe').files.length`),0);
+ for(const action of [`person('supplier',{})`,`person('requester',{})`,`xmlEntry()`]){await evaluate(`closeModal();`+action);await wait(150);assert.ok(await evaluate(`document.documentElement.scrollWidth<=innerWidth && $('modalBody').scrollWidth<=$('modalBody').clientWidth`),'form '+action);}
+ await evaluate(`closeModal();document.querySelector('.mobile-menu').click()`);assert.equal(await evaluate(`document.querySelector('.mobile-menu').getAttribute('aria-expanded')`),'true');
+ await evaluate(`document.querySelector('.nav button[data-v="stock"]').click()`);assert.equal(await evaluate(`document.querySelector('.mobile-menu').getAttribute('aria-expanded')`),'false');
+ await evaluate(`D.permissions={};render()`);assert.ok(await evaluate(`$('quickEntry').disabled && $('quickExit').disabled && $('newProduct').disabled && $('exportAccounting').disabled`));
  assert.deepEqual(errors,[]);
  console.log('PASS: simulated API; 7 views at 1440/768/390/320; search; photo preview/remove; entry/exit payloads; no live writes. Screenshots: '+output);
 
