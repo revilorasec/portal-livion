@@ -145,8 +145,9 @@
       if (label) label.innerHTML = `<b>${index + 1}. ${esc(title)}</b><small>${esc(description)}</small>`;
       const actions = document.createElement('div');
       actions.className = 'product-photo-actions';
-      actions.innerHTML = `<button type="button" class="btn" data-photo-camera="${index + 1}">📷 Tirar foto</button><button type="button" class="btn" data-photo-gallery="${index + 1}">▧ Escolher da galeria</button><span id="productPhotoStatus${index + 1}">${product['photo_url' + (index ? '_' + (index + 1) : '')] ? 'Foto atual cadastrada' : 'Nenhuma foto selecionada'}</span><img id="productPhotoPreview${index + 1}" class="product-photo-preview hidden" alt="Prévia da foto ${index + 1}">`;
+      actions.innerHTML = `<button type="button" class="btn" data-photo-camera="${index + 1}">📷 Tirar foto</button><button type="button" class="btn" data-photo-gallery="${index + 1}">▧ Escolher da galeria</button><button type="button" class="btn" data-photo-clear="${index + 1}">Remover seleção</button><span id="productPhotoStatus${index + 1}">${product['photo_url' + (index ? '_' + (index + 1) : '')] ? 'Foto atual cadastrada' : 'Nenhuma foto selecionada'}</span><img id="productPhotoPreview${index + 1}" class="product-photo-preview hidden" alt="Prévia da foto ${index + 1}">`;
       input.after(actions);
+      actions.querySelector('[data-photo-clear]').onclick = () => { input.value = ''; input._capturedFile = null; showSelectedPhoto(input, null); };
       actions.querySelector('[data-photo-camera]').onclick = () => openCamera(input, `${index + 1}. ${title}`);
       actions.querySelector('[data-photo-gallery]').onclick = () => { input._capturedFile = null; input.removeAttribute('capture'); input.click(); };
       input.onchange = () => {

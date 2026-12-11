@@ -11,8 +11,8 @@ const api = readFileSync(new URL('../supabase/functions/inventory-api/index.ts',
 const qrSourceMigration = readFileSync(new URL('../supabase/migrations/20260910170000_inventory_qr_invoice_source.sql', import.meta.url), 'utf8');
 
 test('preserva os recursos v18 atualizados dentro da V19', () => {
-  assert.match(html, /data-app-version="19"/);
-  assert.match(html, /class="app-release">v19/);
+  assert.match(html, /data-app-version="20"/);
+  assert.match(html, /class="app-release">v20/);
   assert.match(html, /estoque-assets-v18\.css\?v=8/);
   assert.match(html, /estoque-assets-v18\.js\?v=5/);
   assert.match(html, /estoque-invoice-receipt\.js\?v=1/);
