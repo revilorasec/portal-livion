@@ -1,5 +1,6 @@
+import {presentSnapshot} from './presentation.mjs?v=20261211.2';
 import {attachTransceiversBridge} from './transceivers-bridge.mjs?v=4';
-import {attachAccountingReports} from './accounting-reports.mjs?v=2';
+import {attachAccountingReports} from './accounting-reports.mjs?v=3';
 const API = 'https://kvfjjtkwxxbvzlicwnrz.supabase.co/functions/v1/finance-api';
 const $ = id => document.getElementById(id);
 let token = '', generation = 0, pendingToken = null, exportUrl = null;
@@ -74,7 +75,7 @@ async function load() {
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html))), x => x.toString(16).padStart(2, '0')).join('');
     if (hash !== response.headers.get('x-snapshot-sha256')) throw new Error('HASH_MISMATCH');
     if (current !== generation) return;
-    $('dashboard').srcdoc = html; $('dashboard').hidden = false; $('status').hidden = true;
+    $('dashboard').srcdoc = presentSnapshot(html); $('dashboard').hidden = false; $('status').hidden = true;
     $('version').textContent = 'Coleta ' + response.headers.get('x-snapshot-date').split('-').reverse().join('/');
   } catch (error) {
     if (current !== generation) return;
@@ -84,7 +85,9 @@ async function load() {
 }
 $('refresh').onclick = load;
 attachTransceiversBridge({frame:$('dashboard'),isActive:()=>!!token&&!$('dashboard').hidden,call,version:()=>generation});
-$('file').onchange = () => { $('upload').disabled = !$('file').files.length; };
+function fileSelection(){const file=$('file').files[0];$('upload').disabled=!file;$('fileSelection').hidden=!file;$('fileInfo').textContent=file?file.name+' · '+(file.size/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KB · pronto para importar':'';}
+$('file').onchange=fileSelection;
+$('clearFile').onclick=()=>{$('file').value='';fileSelection();};
 $('date').value = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 $('upload').onclick = async () => {
   const file = $('file').files[0]; if (!file || !$('date').value) return;
@@ -104,5 +107,3 @@ addEventListener('pagehide', () => { ++generation; clear(); });
 setInterval(async () => { if (!token) return; try { token = await portalToken(); await call('/access'); } catch (error) { ++generation; clear(); $('status').hidden = false; $('status').textContent = message(error); } }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !token) load(); });
 load();
-
-
