@@ -26,6 +26,13 @@ test('aba semanal independente exporta todas as páginas no modelo Claro e trata
   });
   await page.goto('https://claro.test/');const frame=page.frames().find(f=>f.url().includes('cliente-claro'));
   await frame.locator('#baseCount').filter({hasText:'126'}).waitFor();
+  await frame.evaluate(()=>document.documentElement.dataset.livionTheme='dark');
+  await frame.waitForSelector('.legend-row');
+  for(const selector of ['.legend-row','.insight','.movement-item']) {
+    const bg=await frame.locator(selector).first().evaluate(el=>getComputedStyle(el).backgroundColor);
+    assert.match(bg,/^rgb\([0-9]{1,2},/);
+  }
+  await frame.evaluate(()=>document.documentElement.dataset.livionTheme='light');
   // A hidden global filter must not reduce the weekly report.
   await frame.locator('#fSearch').fill('ATUAL');await frame.locator('[data-tab="semanal"]').click();
   assert.equal(await frame.locator('body > .app > section.filters').isVisible(),false);

@@ -8,6 +8,28 @@
   const source = 'https://portal.livionsolutions.com.br';
   const hosts = new Set([location.origin, source, 'https://revilorasec.github.io']);
   const portal = name === 'portal';
+  // Chart.js draws labels and grid lines onto a bitmap, outside the CSS cascade.
+  if (name === 'performance' && window.Chart?.register) {
+    Chart.register({
+      id: 'livionContrast',
+      beforeUpdate(chart) {
+        const dark = root.dataset.livionTheme === 'dark';
+        const ink = dark ? '#d8e4f4' : '#43566b';
+        const line = dark ? '#374a62' : '#edf1f7';
+        const labels = chart.legend?.options.labels;
+        if (labels) labels.color = ink;
+        for (const scale of Object.values(chart.options.scales || {})) {
+          if (scale.ticks) scale.ticks.color = ink;
+          if (scale.title) scale.title.color = ink;
+          if (scale.grid) scale.grid.color = line;
+          if (scale.border) scale.border.color = line;
+        }
+      }
+    });
+    new MutationObserver(() => {
+      for (const chart of Object.values(Chart.instances)) chart.update('none');
+    }).observe(root, {attributes:true, attributeFilter:['data-livion-theme']});
+  }
   const controls = [];
   const icons = {
     light: '<path d="M20.6 14a9 9 0 0 1-10.7-10.7A9 9 0 1 0 20.6 14Z"/>',

@@ -364,7 +364,20 @@
     return Math.max(divisions, Math.ceil(niceNormalized * magnitude) * divisions);
   }
 
-  function drawTrendChart() {
+  // The canvases do not repaint when the portal changes the CSS theme.
+  function chartPalette() {
+    const style = getComputedStyle(home);
+    const color = (key, fallback) => style.getPropertyValue('--' + key).trim() || fallback;
+    return {
+      text: color('text', '#14233b'), muted: color('muted', '#526177'),
+      grid: color('line', '#dfe5e8'), track: color('stock-track', '#edf2f8'),
+      entry: color('stock-entry', '#1b5f9e'), exit: color('stock-exit', '#e6af00'),
+      good: color('stock-ok', '#16804b'), low: color('stock-low', '#d88a00'),
+      empty: color('stock-zero', '#d94b55'), negative: color('stock-negative', '#8f1d2c')
+    };
+  }
+
+  function drawTrendChart(palette) {
     const canvas = $('trend');
     const rows = [...(D?.monthly || [])].sort((a, b) => String(a.month).localeCompare(String(b.month))).slice(-6);
     const {context, width, height} = setupCanvas(canvas, 270);
@@ -375,8 +388,8 @@
     const roundedMax = integerAxisMaximum(maximum);
     context.font = '11px Segoe UI';
     context.textBaseline = 'middle';
-    context.strokeStyle = '#e7edf5';
-    context.fillStyle = '#76869b';
+    context.strokeStyle = palette.grid;
+    context.fillStyle = palette.muted;
     context.lineWidth = 1;
     for (let step = 0; step <= 4; step++) {
       const value = roundedMax * step / 4;
@@ -394,8 +407,8 @@
     rows.forEach((row, index) => {
       const center = left + groupWidth * index + groupWidth / 2;
       const bars = [
-        {type: 'ENTRADA', value: Number(row.entry_movements || 0), x: center - barWidth - 3, color: '#1b5f9e'},
-        {type: 'SAIDA', value: Number(row.exit_movements || 0), x: center + 3, color: '#e6af00'}
+        {type: 'ENTRADA', value: Number(row.entry_movements || 0), x: center - barWidth - 3, color: palette.entry},
+        {type: 'SAIDA', value: Number(row.exit_movements || 0), x: center + 3, color: palette.exit}
       ];
       bars.forEach(bar => {
         const barHeight = chartHeight * bar.value / roundedMax;
@@ -406,7 +419,7 @@
         context.fill();
         hits.push({x: bar.x, y, width: barWidth, height: Math.max(barHeight, 8), type: bar.type, month: row.month, value: bar.value});
       });
-      context.fillStyle = '#65758a';
+      context.fillStyle = palette.muted;
       context.textAlign = 'center';
       context.fillText(shortMonth(row.month), center, height - 17);
     });
@@ -432,15 +445,15 @@
     return counts;
   }
 
-  function drawHealthChart() {
+  function drawHealthChart(palette) {
     const canvas = $('stockHealthChart');
     const {context, width, height} = setupCanvas(canvas, 220);
     const counts = activeStatusCounts();
     const items = [
-      {status: 'OK', label: 'Saldo adequado', value: counts.OK, color: '#16804b', filter: 'OK'},
-      {status: 'BAIXO', label: 'Abaixo do mínimo', value: counts.BAIXO, color: '#d88a00', filter: 'BAIXO'},
-      {status: 'ZERADO', label: 'Zerados', value: counts.ZERADO, color: '#d94b55', filter: 'ZERADO'},
-      {status: 'NEGATIVO', label: 'Negativos', value: counts.NEGATIVO, color: '#8f1d2c', filter: 'NEGATIVO'}
+      {status: 'OK', label: 'Saldo adequado', value: counts.OK, color: palette.good, filter: 'OK'},
+      {status: 'BAIXO', label: 'Abaixo do mínimo', value: counts.BAIXO, color: palette.low, filter: 'BAIXO'},
+      {status: 'ZERADO', label: 'Zerados', value: counts.ZERADO, color: palette.empty, filter: 'ZERADO'},
+      {status: 'NEGATIVO', label: 'Negativos', value: counts.NEGATIVO, color: palette.negative, filter: 'NEGATIVO'}
     ];
     const total = items.reduce((sum, item) => sum + item.value, 0) || 1;
     const centerX = width / 2, centerY = height / 2, radius = Math.min(width, height) * 0.38, inner = radius * 0.62;
@@ -460,13 +473,15 @@
       start = end;
     });
     const available = total ? (counts.OK + counts.BAIXO) / total * 100 : 0;
-    context.fillStyle = '#14233b';
+    context.fillStyle = palette.text;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    context.font = '700 27px Segoe UI';
-    context.fillText(`${available.toLocaleString('pt-BR', {maximumFractionDigits: 1})}%`, centerX, centerY - 8);
+    context.font = '700 ' + Math.min(27, Math.floor(inner * .54)) + 'px Segoe UI';
+    const percentage = available.toLocaleString('pt-BR', {maximumFractionDigits: 1}) + '%';
+    canvas.setAttribute('aria-label', 'Saúde do estoque: ' + percentage + ' disponíveis');
+    context.fillText(percentage, centerX, centerY - 8, inner * 1.85);
     context.font = '11px Segoe UI';
-    context.fillStyle = '#728197';
+    context.fillStyle = palette.muted;
     context.fillText('disponíveis', centerX, centerY + 17);
     const hitFromEvent = event => {
       const rect = canvas.getBoundingClientRect(), x = event.clientX - rect.left - centerX, y = event.clientY - rect.top - centerY;
@@ -489,43 +504,47 @@
     $('stockHealthLegend').querySelectorAll('[data-health-filter]').forEach(button => button.onclick = () => setStockView(button.dataset.healthFilter));
   }
 
-  function drawConsumptionChart() {
+  function drawConsumptionChart(palette) {
     const canvas = $('consChart');
     const items = (D?.consumption || []).filter(item => Number(item.out_30d || 0) > 0).slice(0, 8);
     const {context, width, height} = setupCanvas(canvas, 310);
-    const left = Math.min(190, Math.max(126, width * 0.33)), right = 54, top = 10, bottom = 10;
+    context.font = '700 11px Segoe UI';
+    const quantities = items.map(item => (fmt(Number(item.out_30d)) + ' ' + (getProduct(item.product_id)?.unit || '')).trim());
+    const right = Math.min(width * .37, Math.max(54, ...quantities.map(text => Math.ceil(context.measureText(text).width) + 12)));
+    const left = Math.min(190, width * .38), top = 10, bottom = 10;
     const chartWidth = width - left - right, rowHeight = (height - top - bottom) / Math.max(items.length, 1);
     const maximum = Math.max(1, ...items.map(item => Number(item.out_30d || 0)));
     const hits = [];
     context.textBaseline = 'middle';
     items.forEach((item, index) => {
-      const product = getProduct(item.product_id);
       const value = Number(item.out_30d || 0), y = top + index * rowHeight + rowHeight * 0.2, barHeight = rowHeight * 0.58;
       const barWidth = chartWidth * value / maximum;
-      context.fillStyle = '#edf2f8';
+      context.fillStyle = palette.track;
       context.beginPath();
       roundedRect(context, left, y, chartWidth, barHeight, 6);
       context.fill();
-      context.fillStyle = '#214f8f';
+      context.fillStyle = palette.entry;
       context.beginPath();
       roundedRect(context, left, y, Math.max(barWidth, 3), barHeight, 6);
       context.fill();
-      context.fillStyle = '#263b58';
+      context.fillStyle = palette.text;
       context.font = '600 11px Segoe UI';
       context.textAlign = 'right';
       const label = String(item.pn || item.description || item.product_id);
-      context.fillText(label.length > 25 ? `${label.slice(0, 24)}…` : label, left - 9, y + barHeight / 2);
+      let caption = label.slice(0, 48);
+      while (caption && context.measureText(caption + '…').width > left - 10) caption = caption.slice(0, -1);
+      context.fillText(caption === label ? caption : caption.trimEnd() + '…', left - 9, y + barHeight / 2);
       context.textAlign = 'left';
-      context.fillStyle = '#14233b';
+      context.fillStyle = palette.text;
       context.font = '700 11px Segoe UI';
-      context.fillText(`${fmt(value)} ${product?.unit || ''}`.trim(), left + chartWidth + 8, y + barHeight / 2);
+      context.fillText(quantities[index], left + chartWidth + 8, y + barHeight / 2, right - 10);
       hits.push({x: 0, y, width, height: barHeight, item, label, value});
     });
     if (!items.length) {
-      context.fillStyle = '#728197';
+      context.fillStyle = palette.muted;
       context.textAlign = 'center';
       context.font = '13px Segoe UI';
-      context.fillText('Nenhum consumo registrado nos últimos 30 dias.', width / 2, height / 2);
+      context.fillText('Nenhum consumo registrado nos últimos 30 dias.', width / 2, height / 2, width - 8);
     }
     canvas.onclick = event => {
       const rect = canvas.getBoundingClientRect(), y = event.clientY - rect.top;
@@ -544,10 +563,17 @@
   }
 
   drawCharts = function () {
-    drawTrendChart();
-    drawHealthChart();
-    drawConsumptionChart();
+    const palette = chartPalette();
+    drawTrendChart(palette);
+    drawHealthChart(palette);
+    drawConsumptionChart(palette);
   };
+
+  const repaint = new MutationObserver(() => {
+    if (D && home.classList.contains('active')) drawCharts();
+  });
+  repaint.observe(document.documentElement, {attributes: true, attributeFilter: ['data-livion-theme']});
+  repaint.observe(home, {attributes: true, attributeFilter: ['class']});
 
   function renderExecutiveDashboard() {
     if (!D) return;
