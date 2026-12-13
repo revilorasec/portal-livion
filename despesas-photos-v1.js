@@ -46,7 +46,19 @@
     status.style.color='var(--muted)';
     status.textContent=`Foto ${idx+1}: use a câmera ou escolha uma imagem da galeria.`;
 
+    const preview=document.createElement('img');
+    preview.hidden=true;
+    preview.alt='Prévia da foto '+(idx+1);
+    preview.className='photo-preview';
+    function removePreview(){
+      if(preview.src)URL.revokeObjectURL(preview.src);
+      preview.removeAttribute('src');preview.hidden=true;
+      clear.style.display='none';
+      status.textContent='Foto '+(idx+1)+': use a câmera ou escolha uma imagem da galeria.';
+    }
+    input.form?.addEventListener('reset',removePreview);
     clear.onclick=()=>{
+      removePreview();
       input.value='';
       input.removeAttribute('capture');
       status.textContent=`Foto ${idx+1}: use a câmera ou escolha uma imagem da galeria.`;
@@ -55,8 +67,10 @@
 
     input.addEventListener('change',()=>{
       input.removeAttribute('capture');
+      removePreview();
       const file=input.files?.[0];
       if(file){
+        preview.src=URL.createObjectURL(file);preview.hidden=false;
         status.textContent=`Foto ${idx+1} selecionada: ${file.name}`;
         clear.style.display='inline-flex';
       }else{
@@ -68,6 +82,7 @@
     actions.append(camera,gallery,clear);
     input.insertAdjacentElement('afterend',actions);
     actions.insertAdjacentElement('afterend',status);
+    status.insertAdjacentElement('afterend',preview);
   }
 
   function enhancePhotoInputs(){
