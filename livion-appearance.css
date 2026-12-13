@@ -138,7 +138,7 @@
  html[data-livion-theme=dark] body :is(.metric-info,#periodControls){background:transparent!important}
  html[data-livion-theme=dark] body .workspace-mobile-switcher:after{color:var(--lv-accent)!important}
  html[data-livion-theme=dark] .workspace .workspace-mobile-switcher select{border-color:#486180!important}
- html[data-livion-app=portal] body .btn,html[data-livion-app=expenses] body .btn {transition:none}
+ html[data-livion-app=portal] body .btn,html[data-livion-app=expenses] body .btn {transition:none!important}
  html[data-livion-app=fiscal] .empresa-box [data-livion-toggle]{margin-bottom:10px}
  html[data-livion-app=fiscal] .menu-compacto .empresa-box [data-livion-toggle]{display:none!important}
 }
