@@ -16,7 +16,7 @@ test('preserva os recursos v18 atualizados dentro da V19', () => {
   assert.match(html, /estoque-assets-v18\.css\?v=8/);
   assert.match(html, /estoque-assets-v18\.js\?v=5/);
   assert.match(html, /estoque-invoice-receipt\.js\?v=1/);
-  assert.match(serviceWorker, /portal-livion-v73-contrast/);
+  assert.match(serviceWorker, /portal-livion-v74-mobile/);
   assert.doesNotMatch(serviceWorker, /estoque-assets-v18-core\.js\?v=6/);
   assert.match(serviceWorker, /fetch\(networkRequest\)/);
   assert.match(versions, /estoque\.html\?v=19/);

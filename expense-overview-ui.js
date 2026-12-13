@@ -45,6 +45,12 @@ function initializeExpenseOverview(){
   };
   for(const id of ['personKind','personApproval','personPayment'])$(id).onchange=renderExpensePersonDetail;
   $('personSearch').oninput=renderExpensePersonDetail;
+  $('clearPersonFilters').onclick=()=>{
+    $('personKind').value='all';
+    $('personSearch').value=$('personApproval').value=$('personPayment').value='';
+    renderExpensePersonDetail();
+    $('personSearch').focus();
+  };
   $('peopleBack').onclick=()=>{selectedExpensePerson=null;history.replaceState(null,'',location.pathname+location.search);renderExpensePeople();window.scrollTo(0,directoryScroll)};
   $('personXlsx').onclick=()=>exportExpensePerson(false);$('personPdf').onclick=()=>exportExpensePerson(true);
   $('dashboardPeople').onclick=()=>showView('people');

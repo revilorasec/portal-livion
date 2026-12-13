@@ -27,7 +27,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1p
 </style>
 <link rel="stylesheet" href="./portal-theme.css?v=8">
 <link rel="stylesheet" href="./livion-ui.css?v=2">
-<script src="./livion-appearance.js?v=2" data-app="portal"></script><link rel="stylesheet" href="./livion-appearance.css?v=2"></head>
+<script src="./livion-appearance.js?v=3" data-app="portal"></script><link rel="stylesheet" href="./livion-appearance.css?v=4"></head>
 <body class="livion-portal">
 <div id="auth" class="auth"><div class="auth-card"><button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button><div class="mark">L</div><div class="kicker">Portal corporativo</div><h1 id="authTitle">Validando acesso...</h1><p id="authText">Use sua conta Microsoft ou, se o administrador definiu um PIN, entre com e-mail + PIN.</p><div id="authMsg" class="msg hidden"></div><label id="trustDeviceWrap" class="trust-device hidden"><input id="trustDevice" type="checkbox"><span><b>Confiar neste computador</b><small>Mantém o Portal e os aplicativos instalados conectados neste dispositivo. Use somente em computador pessoal.</small></span></label><form id="pinLoginForm" class="hidden" style="margin:18px 0;text-align:left"><p><b>Clientes e parceiros com PIN</b></p><label class="field">E-mail<input id="pinLoginEmail" type="email" autocomplete="username" maxlength="254" required></label><label class="field">PIN<input id="pinLoginValue" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" autocomplete="current-password" required></label><button id="pinLoginSubmit" type="submit" class="btn secondary">Entrar com PIN</button><p id="pinLoginMessage" role="status" aria-live="polite"></p></form><button id="loginBtn" class="btn primary hidden">Entrar com Microsoft</button><button id="reauthBtn" class="btn hidden" style="margin-top:12px">Reconectar conta Microsoft</button></div></div>
 <div id="app" class="hidden">
@@ -40,7 +40,7 @@ const API='https://kvfjjtkwxxbvzlicwnrz.supabase.co/functions/v1/portal-api';
 const CLIENT='88cf5cba-9f67-467d-8a51-9638200bed52',TENANT='911e1aee-070e-421b-ae71-439f01c2263e';
 const REDIRECT=new URL('./',window.location.href).href;
 const GRAPH_INVITE_SCOPE='User.Invite.All';
-const PORTAL_VERSION='2026.12.13.4';
+const PORTAL_VERSION='2026.12.13.5';
 const TRUSTED_DEVICE_KEY='livion.portal.trusted-device.v1',LOGIN_AFTER_TRUST_KEY='livion.portal.login-after-trust.v1';
 let msalApp,ctx,token,catalog,users=[],audit=[],editing=null,currentApp=null;
 let portalAuthError='';

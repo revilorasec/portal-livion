@@ -13,7 +13,7 @@ const versionCatalogSql = readFileSync(new URL('../Scripts/update-portal-app-ver
 test('carrega os recursos v17 depois do painel v16', () => {
   assert.ok(html.indexOf('estoque-dashboard-v16.js') < html.indexOf('estoque-assets-v17.js'));
   assert.match(html, /estoque-assets-v17\.css/);
-  assert.match(serviceWorker, /portal-livion-v73-contrast/);
+  assert.match(serviceWorker, /portal-livion-v74-mobile/);
   assert.match(html, /estoque-assets-v17\.js\?v=18/);
   assert.doesNotMatch(serviceWorker, /estoque-assets-v17\.js\?v=18/);
   assert.match(serviceWorker, /fetch\(networkRequest\)/);

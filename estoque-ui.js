@@ -31,13 +31,17 @@
     remove.onclick=()=>{input.value='';capture.value='';input.dispatchEvent(new Event('change',{bubbles:true}));};
     input.addEventListener('change',update);box.append(camera,remove,status,preview,capture);input.after(box);update();
   }
+  const mobile = matchMedia('(max-width:760px)');
+  mobile.addEventListener('change', () => refresh());
   function refresh() {
     document.querySelectorAll('.view h2').forEach(title=>title.tabIndex=-1);
     nav.querySelectorAll('[data-v]').forEach(button=>{if(button.classList.contains('active'))button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
     document.querySelectorAll('.table-wrap').forEach(wrap=>{wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Lista de '+(wrap.closest('.view')?.querySelector('h2')?.textContent || 'itens'));});
     document.querySelectorAll('table.table').forEach(table=>{
       if(!table.tHead || !table.tBodies[0])return;
-      table.classList.add('mobile-cards');const headers=[...table.tHead.rows[0].cells].map(th=>th.textContent.replace(/[▲▼]/g,'').trim());
+      table.classList.add('mobile-cards');
+      if (!mobile.matches) return;
+      const headers=[...table.tHead.rows[0].cells].map(th=>th.textContent.replace(/[▲▼]/g,'').trim());
       for(const row of table.tBodies[0].rows)if(!row.dataset.mobileLabels){[...row.cells].forEach((cell,index)=>cell.dataset.label=headers[index]||'Detalhes');row.dataset.mobileLabels='1';}
     });
     document.querySelectorAll('.field').forEach(field=>{const label=field.querySelector('label'), control=field.querySelector('input:not([type=hidden]),select,textarea');if(label&&control?.id&&!label.htmlFor)label.htmlFor=control.id;});
@@ -48,10 +52,12 @@
     if(!open&&wasOpen){for(const input of previewURLs.keys())clearPreview(input);if(previousFocus?.isConnected)previousFocus.focus();}
     wasOpen=open;
   }
+  // Modal changes and table changes can happen in the same frame.
   let scheduled=false;
-  new MutationObserver(()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;refresh();});}).observe(document.getElementById('app'),{childList:true,subtree:true});
+  function scheduleRefresh(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;refresh();});}
+  new MutationObserver(scheduleRefresh).observe(document.getElementById('app'),{childList:true,subtree:true});
   new MutationObserver(refresh).observe(document.getElementById('modal'),{attributes:true,attributeFilter:['class']});
-  new MutationObserver(()=>{requestAnimationFrame(refresh);}).observe(document.getElementById('modalBody'),{childList:true,subtree:true});
+  new MutationObserver(scheduleRefresh).observe(document.getElementById('modalBody'),{childList:true,subtree:true});
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'){closeMenu();if(wasOpen&&!document.getElementById('modalSave').disabled){event.preventDefault();document.getElementById('modalCancel').click();}}
     if(event.key==='Tab'&&wasOpen){const items=[...dialog.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]')].filter(el=>!el.disabled&&el.getClientRects().length);const first=items[0],last=items.at(-1);if(event.shiftKey&&(document.activeElement===first||document.activeElement===dialog)){event.preventDefault();last?.focus();}else if(!event.shiftKey&&(document.activeElement===last||document.activeElement===dialog)){event.preventDefault();first?.focus();}}

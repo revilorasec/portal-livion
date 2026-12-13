@@ -30,10 +30,14 @@ test('aba semanal independente exporta todas as páginas no modelo Claro e trata
   await frame.waitForSelector('.legend-row');
   const center=await frame.locator('.donut').first().evaluate(el=>getComputedStyle(el,'::after').backgroundColor);
   assert.equal(center,'rgb(34, 30, 36)');
-  for(const selector of ['.legend-row','.insight','.movement-item']) {
+  for(const selector of ['.legend-row','.insight']) {
     const bg=await frame.locator(selector).first().evaluate(el=>getComputedStyle(el).backgroundColor);
     assert.match(bg,/^rgb\([0-9]{1,2},/);
   }
+  assert.equal(await frame.locator('.movement-item').count(),0);
+  await frame.locator('[data-tab="movimentacoes"]').click();
+  assert.match(await frame.locator('.movement-item').first().evaluate(el=>getComputedStyle(el).backgroundColor),/^rgb\([0-9]{1,2},/);
+  await frame.locator('[data-tab="executiva"]').click();
   await frame.evaluate(()=>document.documentElement.dataset.livionTheme='light');
   // A hidden global filter must not reduce the weekly report.
   await frame.locator('#fSearch').fill('ATUAL');await frame.locator('[data-tab="semanal"]').click();
