@@ -28,6 +28,8 @@ test('aba semanal independente exporta todas as páginas no modelo Claro e trata
   await frame.locator('#baseCount').filter({hasText:'126'}).waitFor();
   await frame.evaluate(()=>document.documentElement.dataset.livionTheme='dark');
   await frame.waitForSelector('.legend-row');
+  const center=await frame.locator('.donut').first().evaluate(el=>getComputedStyle(el,'::after').backgroundColor);
+  assert.equal(center,'rgb(34, 30, 36)');
   for(const selector of ['.legend-row','.insight','.movement-item']) {
     const bg=await frame.locator(selector).first().evaluate(el=>getComputedStyle(el).backgroundColor);
     assert.match(bg,/^rgb\([0-9]{1,2},/);
