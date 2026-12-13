@@ -10,17 +10,27 @@
 <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
 <link rel="stylesheet" href="./windows/desktop.css?v=0.2.0-hml">
-<link rel="stylesheet" href="./portal.css?v=0.3.3">
+<link rel="stylesheet" href="./portal.css?v=0.3.4-menu1">
 </head>
 <body>
 <div class="login-fundo" id="telaLogin" style="display:none">
   <div class="login-caixa"><h1>OLV Fiscal RHCS</h1><p>Entre com sua conta Microsoft pelo Portal Livion.</p><p><a class="btn" href="../?app=olv-fiscal" target="_top">Abrir pelo Portal</a></p><div id="loginErro" class="login-erro"></div></div></div>
 <div class="app" id="appPrincipal" style="display:none">
-  <nav class="sidebar">
+  <div class="barra-menu-fiscal">
+    <button type="button" id="abrirMenuFiscal" aria-haspopup="dialog" aria-expanded="false" aria-controls="painelMenuFiscal">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+      Menu
+    </button>
+    <strong>OLV Fiscal</strong>
+  </div>
+  <dialog id="painelMenuFiscal" aria-label="Menu do OLV Fiscal" closedby="any">
+    <header><strong>OLV Fiscal</strong><button type="button" id="fecharMenuFiscal" autofocus>Fechar <span aria-hidden="true">×</span></button></header>
+  </dialog>
+  <nav class="sidebar" aria-label="Navegação fiscal">
     <div class="logo"><img class="logo-horizontal" src="./assets/logo-horizontal.png" alt="OLV Fiscal"><img class="logo-simbolo" src="./assets/simbolo-olv.png" alt="OLV Fiscal"></div>
     <div class="versao-sidebar txt" id="appVersaoSidebar">Versão —</div>
     <div class="empresa-box">
-      <select id="selEmpresa" onchange="trocarEmpresa()"></select>
+      <select aria-label="Empresa" id="selEmpresa" onchange="trocarEmpresa()"></select>
     </div>
     <div class="menu">
       <a data-pagina="dashboard" class="ativo">🏠 <span class="txt">Dashboard</span></a>
@@ -81,7 +91,7 @@
         <button type="button" onclick="irPara('seguranca');fecharMenuUsuario()">Alterar minha senha</button>
         <button type="button" class="usuario-sair" onclick="sair()">Sair da conta</button>
       </div>
-      <button onclick="voltarAoPortal()" id="btnEncerrarSic" type="button" style="display:none;background:#B91C1C;color:#fff;border:0;border-radius:6px;padding:8px 12px;font-weight:700;cursor:pointer">VOLTAR AO PORTAL</button>
+      <button onclick="voltarAoPortal()" id="btnEncerrarSic" type="button" style="display:none">VOLTAR AO PORTAL</button>
     </div>
   </nav>
 
@@ -103,6 +113,7 @@
 
 <script src="./portal-bridge.js?v=0.3.0-2"></script><script src="./desktop-portal.js?v=0.3.3-2"></script><script src="./portal-ui.js?v=0.3.3"></script><script src="./rtc-ui.js?v=0.3.4"></script><script src="./fiscal-ui.js?v=0.3.4-3"></script><script src="./fiscal-actions-ui.js?v=0.3.2-1"></script>
 <script src="./romaneio-ui.js?v=0.3.3"></script>
+<script src="./menu-mobile.js?v=1"></script>
 <script type="module" src="./backup-ui.js?v=0.3.4-2"></script>
 </body>
 </html>
