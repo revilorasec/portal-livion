@@ -131,7 +131,7 @@ html.portal-embedded .app{padding-top:10px!important}
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-</head>
+<script src="./livion-appearance.js?v=1" data-app="claro"></script><link rel="stylesheet" href="./livion-appearance.css?v=1"></head>
 <body data-portal-version="V7-MAPA-REGIONAL">
 <div class="app">
 <header class="hero">
@@ -145,7 +145,7 @@ html.portal-embedded .app{padding-top:10px!important}
   <div class="live-box">
    <div class="live-line"><span id="liveDot" class="dot"></span><span id="sourceStatus">Conectando ao tempo real</span></div>
    <div id="lastUpdate" class="small">Aguardando sincronização segura</div>
-   <div class="header-actions"><button id="refreshBtn" class="btn soft">Atualizar agora</button></div>
+   <div class="header-actions"><button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button><button id="refreshBtn" class="btn soft">Atualizar agora</button></div>
   </div>
  </div>
 </header>

@@ -11,12 +11,12 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
 <link rel="stylesheet" href="./windows/desktop.css?v=0.2.0-hml">
 <link rel="stylesheet" href="./portal.css?v=0.3.4-menu1">
-</head>
+<script src="../livion-appearance.js?v=1" data-app="fiscal"></script><link rel="stylesheet" href="../livion-appearance.css?v=1"></head>
 <body>
 <div class="login-fundo" id="telaLogin" style="display:none">
   <div class="login-caixa"><h1>OLV Fiscal RHCS</h1><p>Entre com sua conta Microsoft pelo Portal Livion.</p><p><a class="btn" href="../?app=olv-fiscal" target="_top">Abrir pelo Portal</a></p><div id="loginErro" class="login-erro"></div></div></div>
 <div class="app" id="appPrincipal" style="display:none">
-  <div class="barra-menu-fiscal">
+  <div class="barra-menu-fiscal"><button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button>
     <button type="button" id="abrirMenuFiscal" aria-haspopup="dialog" aria-expanded="false" aria-controls="painelMenuFiscal">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
       Menu
@@ -29,7 +29,7 @@
   <nav class="sidebar" aria-label="Navegação fiscal">
     <div class="logo"><img class="logo-horizontal" src="./assets/logo-horizontal.png" alt="OLV Fiscal"><img class="logo-simbolo" src="./assets/simbolo-olv.png" alt="OLV Fiscal"></div>
     <div class="versao-sidebar txt" id="appVersaoSidebar">Versão —</div>
-    <div class="empresa-box">
+    <div class="empresa-box"><button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button>
       <select aria-label="Empresa" id="selEmpresa" onchange="trocarEmpresa()"></select>
     </div>
     <div class="menu">

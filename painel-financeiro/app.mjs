@@ -1,4 +1,4 @@
-import {presentSnapshot} from './presentation.mjs?v=20261211.2';
+import {presentSnapshot} from './presentation.mjs?v=20261213.1';
 import {attachTransceiversBridge} from './transceivers-bridge.mjs?v=4';
 import {attachAccountingReports} from './accounting-reports.mjs?v=3';
 const API = 'https://kvfjjtkwxxbvzlicwnrz.supabase.co/functions/v1/finance-api';
