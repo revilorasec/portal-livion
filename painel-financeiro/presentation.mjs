@@ -1,9 +1,15 @@
 // Visual-only enhancement of the verified private snapshot. No rows, queries or handlers change.
-export const presentationVersion = '2026.12.11.2';
+export const presentationVersion = '2026.12.13.1';
 export const financeStyles = `
+@media screen {
+  html[data-palette] { color-scheme:light!important }
+  html[data-palette=dark] { color-scheme:dark!important; background:#0c1220 }
+  html[data-palette=dark] :is(body,.pd-dashboard,.ea-manager) { --background:#0c1220;--surface:#151f30;--card:#151f30;--border:#33465e;--text:#edf2fa;--secondary:#b4c4d8;color-scheme:dark!important;background:#0c1220!important;color:#edf2fa!important }
+  html[data-palette=dark] :is(.fh-metric,.pd-cash-metric,.fh-details,.pd-alert,.fh-compact-alerts,.pd-full-table,table,th,td,fieldset,select,input,textarea) {background:#151f30!important;color:#edf2fa!important;border-color:#33465e!important}
+}
 .pd-dashboard,.ea-manager{--text:light-dark(#243747,#edf2f5);--secondary:light-dark(#596b78,#bdcad3);--border:light-dark(#dfe5e8,#4c5963);--accent:light-dark(#21486b,#b1d1eb);color:var(--text);font-size:14px;line-height:1.5;min-width:0}
-.pd-action{min-height:44px!important;padding:10px 15px!important;border:1px solid #dfb300!important;border-radius:7px!important;background:#f4c400!important;color:#382d04!important;font-weight:600!important;box-shadow:none!important;transform:none!important;white-space:normal!important}
-.pd-action--primary,.pd-action--selected,.pd-action--report{background:#a8460b!important;border-color:#a8460b!important;color:#fff!important}
+.pd-action{min-height:44px!important;padding:10px 15px!important;border:1px solid light-dark(#e8e2ca,#615639)!important;border-radius:7px!important;background:light-dark(#fcf9ed,#393322)!important;color:light-dark(#615634,#f8e6a7)!important;font-weight:600!important;box-shadow:none!important;transform:none!important;white-space:normal!important}
+.pd-action--primary,.pd-action--selected,.pd-action--report{background:light-dark(#eaf0f6,#243d59)!important;border-color:light-dark(#ccd9e5,#426182)!important;color:light-dark(#345374,#d6e9ff)!important}
 .pd-action:hover:not(:disabled){filter:brightness(.96);box-shadow:none!important;transform:none!important}
 .pd-action:focus-visible,.pd-full-table button:focus-visible,.pd-ledger-controls :focus-visible,.ea-manager :focus-visible{outline:3px solid #3b7099;outline-offset:3px}
 .pd-dashboard :is(input,select,textarea),.ea-manager :is(input,select,textarea){min-height:44px;max-width:100%;font:inherit;color:var(--text);border-radius:7px;box-sizing:border-box}
@@ -66,9 +72,20 @@ export function enhanceFinanceTables() {
   enhance();
 }
 
+function followAppearance(initial) {
+  const set = value => {
+    if (value === 'dark' || value === 'light') document.documentElement.dataset.palette = value;
+  };
+  set(initial);
+  window.addEventListener('message', event => {
+    if (event.source === parent && event.data?.type === 'LIVION_APPEARANCE') set(event.data.theme);
+  });
+}
+
 export function presentSnapshot(html) {
+  const initial = globalThis.document?.documentElement?.dataset.livionTheme === 'dark' ? 'dark' : 'light';
   // Only after SHA-256 verification by app.mjs; the original stays in private storage.
-  const addition = '<style data-finance-presentation="' + presentationVersion + '">' + financeStyles + '</style><script>(' + enhanceFinanceTables.toString() + ')();</script>';
+  const addition = '<style data-finance-presentation="' + presentationVersion + '">' + financeStyles + '</style><script>(' + followAppearance.toString() + ')(' + JSON.stringify(initial) + ');(' + enhanceFinanceTables.toString() + ')();</script>';
   const end = html.toLowerCase().lastIndexOf('</body>');
   return end < 0 ? html + addition : html.slice(0, end) + addition + html.slice(end);
 }
