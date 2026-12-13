@@ -47,7 +47,11 @@ try{
  await send('Page.navigate',{url:origin+'/estoque.html'});
  await until(`document.querySelector('#stockBody tr[data-row-product]')&&typeof openProduct==='function'&&document.querySelector('.mobile-menu')`);
  await wait(600);await screenshot('desktop-home');
- assert.equal(await evaluate(`getComputedStyle(document.querySelector('#quickProduct')).backgroundColor`),'rgb(168, 70, 11)');
+ const actionColors=()=>evaluate(`(()=>{const style=getComputedStyle(document.querySelector('#quickProduct'));return [style.backgroundColor,style.color]})()`);
+ assert.deepEqual(await actionColors(),['rgb(234, 240, 246)','rgb(52, 83, 116)']);
+ await evaluate(`document.querySelector('[data-livion-toggle]').click()`);await wait(350);
+ assert.deepEqual(await actionColors(),['rgb(36, 61, 89)','rgb(214, 233, 255)']);
+ await evaluate(`document.querySelector('[data-livion-toggle]').click()`);await wait(350);
  for(const width of [1440,768,390,320]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<760});
   for(const view of ['home','stock','movements','invoices','reports','deleteRequests','cadastros']){

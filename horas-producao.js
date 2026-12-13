@@ -292,8 +292,10 @@ function render() {
   $('app').hidden = false;
   renderSettings(); renderStaff();
   const m = calculated();
-  renderPayments(m, gridDrafts.size > 0); renderPerson(m); renderCompare(m);
-  simulation.render();
+  renderPayments(m, gridDrafts.size > 0);
+  if (state.tab === 'person') renderPerson(m);
+  if (state.tab === 'compare') renderCompare(m);
+  if (state.tab === 'simulate') simulation.render();
   for (const tab of ['person', 'payments', 'simulate', 'compare', 'config']) {
     $(`${tab}View`).hidden = state.tab !== tab;
     $(`tab${tab[0].toUpperCase() + tab.slice(1)}`).classList.toggle('active', state.tab === tab);

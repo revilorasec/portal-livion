@@ -55,8 +55,13 @@ test('buscas e datas funcionam com catálogo grande sem reconstruir dados a cada
     for(const bg of appearance.backgrounds) assert.match(bg,/^rgb\([0-9]{1,2},/);
     await page.click('[data-livion-toggle]');
     await page.locator('.nav button[data-v="movements"]').click();
-    await page.waitForFunction(()=>document.querySelectorAll('#movBody tr[data-movement-id]').length===5000);
+    await page.waitForFunction(()=>document.querySelectorAll('#movBody tr[data-movement-id]').length===60);
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.match(await page.locator('#movResultCount').innerText(),/5\.?000 movimentações/);
+    await page.click('#nextMovements');
+    assert.equal(await page.locator('#movBody tr').first().getAttribute('data-movement-id'),'M60');
+    await page.click('#previousMovements');
+    assert.equal(await page.locator('#movBody tr').first().getAttribute('data-movement-id'),'M0');
     const measurements=await page.evaluate(()=>{
       const measure=action=>{const start=performance.now();action();return Math.round((performance.now()-start)*10)/10};
       return {nodes:document.querySelectorAll('*').length,stockMs:measure(()=>renderStock()),movementsMs:measure(()=>renderMov()),exitOpenMs:measure(()=>manualExit()),formNodes:document.querySelectorAll('*').length,dateFocusMs:measure(()=>{document.getElementById('fOccurredDate').focus();document.getElementById('fOccurredDate').getBoundingClientRect()}),comboSearchMs:measure(()=>{const input=document.querySelector('#fProduct')._comboInput;input.value='PN-0999';input.dispatchEvent(new Event('input',{bubbles:true}))})};
@@ -102,7 +107,7 @@ test('buscas e datas funcionam com catálogo grande sem reconstruir dados a cada
     await pnHeader.click();await pnHeader.click();
     assert.match(await page.locator('#stockBody tr').first().innerText(),/PN-0999/);
     await page.locator('.nav button[data-v="movements"]').click();
-    await page.waitForFunction(()=>document.querySelectorAll('#movBody tr[data-movement-id]').length===5000);
+    await page.waitForFunction(()=>document.querySelectorAll('#movBody tr[data-movement-id]').length===60);
     measurements.visibleMovementsMs=await page.evaluate(()=>{const start=performance.now();renderMov();return Math.round((performance.now()-start)*10)/10});
     await page.locator('#movSearch').fill('Componente de teste 999');
     await page.waitForFunction(()=>document.querySelectorAll('#movBody tr[data-movement-id]').length===5);

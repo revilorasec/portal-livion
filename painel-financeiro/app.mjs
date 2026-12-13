@@ -64,6 +64,7 @@ function message(error) {
     INVALID_SNAPSHOT: 'Selecione o HTML portátil validado deste painel.' })[error.message] || 'O serviço privado não respondeu. Tente atualizar novamente.';
 }
 async function load() {
+  $('refresh').disabled=true;
   const current = ++generation; clear(); $('status').hidden = false; $('status').textContent = 'Validando acesso privado…';
   try {
     token = await portalToken();
@@ -71,6 +72,7 @@ async function load() {
     if (current !== generation) return;
     $('importer').hidden = !permission.canImport;
     if(permission.canImport)accountingReports.show();
+    $('status').textContent='Carregando relatório…';
     const response = await call('/snapshot'), html = await response.text();
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html))), x => x.toString(16).padStart(2, '0')).join('');
     if (hash !== response.headers.get('x-snapshot-sha256')) throw new Error('HASH_MISMATCH');
@@ -81,6 +83,8 @@ async function load() {
     if (current !== generation) return;
     if (error.message !== 'NO_SNAPSHOT') clear();
     $('status').textContent = message(error); $('status').hidden = false;
+  } finally {
+    if (current === generation) $('refresh').disabled=false;
   }
 }
 $('refresh').onclick = load;

@@ -342,3 +342,118 @@
     background:var(--lv-bad-bg)!important;color:var(--lv-bad)!important;border-color:var(--lv-bad)!important;
   }
 }
+
+/* App controls, safe areas and responsive lists */
+@media screen {
+  html[data-livion-app] {
+    --livion-touch:44px;
+    --livion-space:12px;
+    --livion-radius:10px;
+    scroll-padding-block:72px calc(24px + env(safe-area-inset-bottom));
+  }
+  html[data-livion-app] :is(button,[role=button],summary,a[href]) {touch-action:manipulation}
+  html[data-livion-app] :is(button,[role=button],a[href],summary):focus-visible {
+    outline:2px solid var(--lv-focus);outline-offset:2px
+  }
+  html[data-livion-app] :is(input,select,textarea) {scroll-margin-block:12px 88px}
+  html[data-livion-app] .livion-filter-toggle {display:none}
+  html[data-livion-app] button:active:not(:disabled) {box-shadow:inset 0 0 0 100px rgb(50 78 110 / 8%)!important}
+  html[data-livion-app] :is(.livion-filter-toggle,#movementPages button) {
+    background:var(--lv-action);color:var(--lv-action-ink);border:1px solid var(--lv-action-line);
+    padding:8px 12px;font:600 14px/1.25 system-ui;border-radius:var(--livion-radius);
+    min-height:var(--livion-touch);cursor:pointer;
+  }
+  html[data-livion-app=inventory] #movementPages:not([hidden]),html[data-livion-app=shipping] .packing-nav {
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding-block:10px;font-size:14px;color:var(--lv-secondary);font-variant-numeric:tabular-nums
+  }
+  html[data-livion-app=inventory] #movementRange {text-align:center}
+  html[data-livion-app=inventory] #movementPages button {padding-inline:10px}
+  html[data-livion-app=inventory] #movementPages button:disabled {cursor:default}
+  html[data-livion-app=shipping] .packing-nav {flex-wrap:wrap}
+  html[data-livion-app=shipping] #packingProgress {font-weight:600;color:var(--lv-ink)}
+  html[data-livion-app=shipping] :is(#detail,#boxesTable) {scroll-margin-top:10px}
+  html[data-livion-app=vtal] .req-text :is(details,p,summary) {overflow-wrap:anywhere}
+  html[data-livion-app=vtal] .req-text summary {cursor:pointer;font-weight:600}
+  html[data-livion-app=vtal] .req-text details[open] p {white-space:pre-wrap;margin-block:10px}
+  html[data-livion-app=vtal] .filters {grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
+  html[data-livion-app=purchasing] #requestCount {font-size:14px;color:var(--lv-secondary);font-variant-numeric:tabular-nums}
+  html[data-livion-app=expenses] .person-filters {grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+  html[data-livion-app=fiscal] .barra-menu-fiscal strong {font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  html[data-livion-app=finance] #refresh:disabled {cursor:progress;opacity:.72}
+  html[data-livion-app=performance] .filters select {min-width:0}
+  html[data-livion-app=claro] :is(.hbar-label,.legend-label,.legend-pct,.vbar-label,.stage-card small) {font-size:12px}
+  html[data-livion-app=claro] .legend-label {white-space:normal;overflow-wrap:anywhere}
+  html[data-livion-app=claro] .legend-row {min-width:0}
+  html[data-livion-app=claro] .donut-layout {grid-template-columns:minmax(130px,.8fr) minmax(0,1.2fr);gap:12px}
+  html[data-livion-app=claro] .visual-legend {min-width:0}
+  html[data-livion-app=hours] #personTable :is(th,td):first-child {
+    position:sticky;left:0;z-index:1;background:var(--lv-panel);border-right:1px solid var(--lv-line)
+  }
+  html[data-livion-app=hours] #personTable th:first-child {z-index:2}
+}
+@media screen and (max-width:760px) {
+  html[data-livion-app] body {padding-bottom:env(safe-area-inset-bottom)}
+  html[data-livion-app] body :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=color],[type=range],.combo-native),select:not(.combo-native),textarea) {
+    font-size:16px!important;min-height:var(--livion-touch);max-width:100%;min-width:0
+  }
+  html[data-livion-app] body :is(.btn:not(.fab),.tab,.card-action,.tabs button,.pager button,.actions button,.toolbar button,.nav button,.health-legend button,.header-actions button,.portal-link,.filter-actions button,.drawer-head button,.collection-tabs button,.req-text summary,.modal-actions button) {
+    min-height:var(--livion-touch);min-width:var(--livion-touch);white-space:normal;line-height:1.25
+  }
+  html[data-livion-app] body .livion-filters > .livion-filter-toggle {display:block;grid-column:1/-1;width:100%;text-align:left}
+  html[data-livion-app] body .livion-filter-toggle::after {content:'＋';float:right}
+  html[data-livion-app] body .livion-filter-toggle[aria-expanded=true]::after {content:'−'}
+  html[data-livion-app] body .livion-filters:not(.show-filters) > .livion-filter-field {display:none!important}
+  html[data-livion-app] body .livion-filters:not(.show-filters) {grid-template-columns:minmax(0,1fr)!important;gap:8px}
+  html[data-livion-app] body .livion-filters :is(.filter-actions,.search,#fSearch,#clearFilters,#clearPersonFilters,#resetRequirements,.field.full) {grid-column:1/-1;width:100%;min-width:0}
+  html[data-livion-app=claro] .donut-layout {grid-template-columns:minmax(0,1fr)}
+  html[data-livion-app=claro] .drawer {width:min(100%,580px);padding:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+  html[data-livion-app=claro] .drawer-head {position:sticky;top:-16px;background:var(--lv-panel);z-index:2;padding-block:10px}
+  html[data-livion-app=claro] .filter-actions {display:flex;flex-wrap:wrap;gap:8px}
+  html[data-livion-app=claro] .filter-actions .btn {flex:1 1 auto}
+  html[data-livion-app]:is([data-livion-app=claro],[data-livion-app=performance],[data-livion-app=hours]) body .tabs {
+    display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;
+    max-width:100%;min-width:0;gap:8px;padding:4px 2px 8px;margin-block:8px
+  }
+  html[data-livion-app]:is([data-livion-app=claro],[data-livion-app=performance],[data-livion-app=hours]) body .tabs button {
+    flex:0 0 auto;scroll-snap-align:start;white-space:nowrap;padding-inline:14px;font-size:14px
+  }
+  html[data-livion-app=inventory] #movementPages {font-size:13px;position:sticky;top:60px;z-index:5;background:var(--lv-page)}
+  html[data-livion-app=inventory] #movementPages button {font-size:13px;padding-inline:7px}
+  html[data-livion-app=inventory] .mobile-cards td {font-size:14px}
+  html[data-livion-app=shipping] #packingProgress {order:-1;width:100%}
+  html[data-livion-app=shipping] .packing-nav button {min-height:44px;flex:1}
+  html[data-livion-app=purchasing] :is(.request-card,.order-card,.compare-card) {min-width:0;overflow-wrap:anywhere}
+  html[data-livion-app=purchasing] .top,
+  html[data-livion-app=vtal] .topbar {display:block;padding:12px 14px}
+  html[data-livion-app=purchasing] .top h1,
+  html[data-livion-app=vtal] .topbar h1 {font-size:22px}
+  html[data-livion-app=purchasing] .top p,
+  html[data-livion-app=vtal] .topbar p {display:none}
+  html[data-livion-app=purchasing] .top-right,
+  html[data-livion-app=vtal] .top-actions {justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap}
+  html[data-livion-app=purchasing] .fx-badge {white-space:normal}
+  html[data-livion-app=purchasing] .top-right .btn {padding-inline:10px}
+  html[data-livion-app=purchasing] #requestStatus {width:100%;min-width:0}
+  html[data-livion-app=purchasing] #metrics .metric:last-child {grid-column:span 2}
+  html:is([data-livion-app=vtal],[data-livion-app=purchasing]) .metrics {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  html:is([data-livion-app=vtal],[data-livion-app=purchasing]) .metric {min-width:0;padding:8px;overflow-wrap:anywhere}
+  html:is([data-livion-app=vtal],[data-livion-app=purchasing]) .metric b {font-size:18px}
+  html[data-livion-app=purchasing] .toolbar {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  html[data-livion-app=purchasing] #requestSearch {grid-column:1/-1;width:100%}
+  html[data-livion-app=vtal] .requirement {min-width:0;gap:10px}
+  html[data-livion-app=vtal] .req-text {min-width:0;overflow-wrap:anywhere}
+  html[data-livion-app=vtal] dialog {max-height:92dvh;max-width:calc(100vw - 16px);overscroll-behavior:contain}
+  html[data-livion-app=vtal] dialog footer {position:sticky;bottom:0;background:var(--lv-panel);padding-block:10px}
+  html[data-livion-app=performance] .hint {font-size:13px;line-height:1.4}
+  html[data-livion-app=performance] :is(.card,.grid2,.tabpanel,.team-picker) {min-width:0;max-width:100%}
+  html[data-livion-app=performance] .card:has(table) {overflow-x:auto}
+  html[data-livion-app=finance] .header-actions {gap:8px;flex-wrap:wrap}
+  html[data-livion-app=finance] .header-actions #reportButton {flex:1 1 100%}
+  html[data-livion-app=hours] :is(.table-wrap,.day-table) {overscroll-behavior-inline:contain}
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-livion-app] body :is(.btn,.tab,.request-card,.stage-card,.dashboard-list-row,.hbar-fill,.kpi) {
+    transition:none!important;animation:none!important
+  }
+}

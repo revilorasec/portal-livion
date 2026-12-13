@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1733">
 <title>Checklist de Requisitos · Portal Livion</title>
 <link rel="stylesheet" href="./vtal.css?v=1">
-<script src="./livion-appearance.js?v=2" data-app="vtal"></script><link rel="stylesheet" href="./livion-appearance.css?v=2"></head>
+<script src="./livion-appearance.js?v=3" data-app="vtal"></script><link rel="stylesheet" href="./livion-appearance.css?v=4"></head>
 <body>
 <header class="topbar">
   <div><span class="eyebrow">PROPOSTAS &amp; REQUISITOS · V.TAL</span><h1>Checklist de Requisitos</h1><p>RFP de reparo de sobressalentes e instrumentais de telecomunicações</p></div>
@@ -17,10 +17,10 @@
   <div id="app" class="hidden">
     <section id="metrics" class="metrics" aria-label="Resumo do checklist"></section>
     <section class="panel filters">
-      <label>Pesquisar<input id="search" type="search" placeholder="ID, requisito, responsável ou observação"></label>
+      <label>Pesquisar<input id="search" type="search" placeholder="ID, texto ou responsável" title="ID, requisito, responsável ou observação"></label>
       <label>Categoria<select id="groupFilter"></select></label>
       <label>Classificação<select id="statusFilter"></select></label>
-      <label class="check"><input id="archivedFilter" type="checkbox"> Mostrar arquivados</label>
+      <label class="check"><input id="archivedFilter" type="checkbox"> Mostrar arquivados</label><button type="button" id="resetRequirements" class="btn">Limpar filtros</button>
     </section>
     <section class="list-head"><div><b id="resultCount"></b><span id="updatedAt"></span></div><button id="newBtn" class="btn primary">Novo requisito</button></section>
     <section id="list" class="requirements"></section>
@@ -38,6 +38,6 @@
     <footer><button id="cancelEditor" type="button" class="btn">Cancelar</button><button id="saveBtn" type="submit" class="btn primary">Salvar</button></footer>
   </form>
 </dialog>
-<script src="./vtal.js?v=1"></script>
+<script src="./vtal.js?v=2"></script>
 </body>
 </html>

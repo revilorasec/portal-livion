@@ -78,7 +78,53 @@
       apply(event.data.theme);
     });
   }
+  // Collapse secondary controls only on narrow screens. Inputs stay in their original forms.
+  function compactFilters() {
+    const config = {
+      claro: ['.app > .filters:not(.weekly-filters)', '.date-filter', '#clearBtn'],
+      performance: ['.filters', 'select', '#clearFilters'],
+      inventory: ['#movements .filter-grid', '.field:not(.full)', '#movClear'],
+      expenses: ['.person-filters', 'label', '#clearPersonFilters'],
+      vtal: ['.filters', 'label:not(:first-child)', '#resetRequirements']
+    }[name];
+    if (!config) return;
+    const group = document.querySelector(config[0]);
+    if (!group) return;
+    const fields = [...group.children].filter(el => el.matches(config[1]));
+    if (!fields.length) return;
+    const inputs = fields.map(el => el.matches('select') ? el : el.querySelector('input,select')).filter(Boolean);
+    fields.forEach(el => el.classList.add('livion-filter-field'));
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'livion-filter-toggle';
+    toggle.setAttribute('aria-controls', fields.map((el,i) => el.id ||= 'livion-filter-'+i).join(' '));
+    group.classList.add('livion-filters');
+    group.prepend(toggle);
+    const sync = () => {
+      const count = inputs.filter(input => input.type === 'checkbox' ? input.checked :
+        input.value && !(input.id === 'personKind' && input.value === 'all')).length;
+      const expanded = group.classList.contains('show-filters');
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.textContent = (expanded ? 'Ocultar filtros' : 'Filtros') + (count ? ' (' + count + ')' : '');
+    };
+    toggle.addEventListener('click', () => { group.classList.toggle('show-filters'); sync(); });
+    group.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && group.classList.contains('show-filters')) {
+        group.classList.remove('show-filters'); sync(); toggle.focus();
+      }
+    });
+    group.addEventListener('change', sync);
+    document.querySelector(config[2])?.addEventListener('click', () => queueMicrotask(sync));
+    // Shortcuts on charts and metrics can change the same fields programmatically.
+    document.addEventListener('click', e => {
+      if (e.target.closest('[data-metric],[data-stage],[data-health-filter],[data-kpi-action],[data-family],[data-geo-value],[data-dashboard-action]')) requestAnimationFrame(sync);
+    });
+    const optionsChanged = new MutationObserver(sync);
+    for (const input of inputs) if (input.tagName === 'SELECT') optionsChanged.observe(input,{childList:true});
+    sync();
+  }
   document.addEventListener('DOMContentLoaded', () => {
+    compactFilters();
     if (portal || name === 'finance') {
       const frame = document.getElementById(portal ? 'workspaceFrame' : 'dashboard');
       frame?.addEventListener('load', sendTheme);
