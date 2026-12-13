@@ -131,7 +131,7 @@ html.portal-embedded .app{padding-top:10px!important}
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="./livion-appearance.js?v=2" data-app="claro"></script><link rel="stylesheet" href="./livion-appearance.css?v=2"></head>
+<script src="./livion-appearance.js?v=2" data-app="claro"></script><link rel="stylesheet" href="./livion-appearance.css?v=3"></head>
 <body data-portal-version="V7-MAPA-REGIONAL">
 <div class="app">
 <header class="hero">
@@ -379,7 +379,7 @@ function setText(id,value){let e=$(id);if(e)e.textContent=value}
 function chart(id,type,labels,data,options={}){
  const host=$(id);if(!host)return;
  const values=(data||[]).map(v=>Math.max(0,Number(v)||0));
- const items=(labels||[]).map((label,i)=>({label:txt(label)||'Não informado',value:values[i]||0,color:COLORS[i%COLORS.length]}));
+ const items=(labels||[]).map((label,i)=>({label:txt(label)||'Não informado',value:values[i]||0,color:'var(--claro-serie-'+(i%COLORS.length)+', '+COLORS[i%COLORS.length]+')'}));
  const total=items.reduce((a,x)=>a+x.value,0);
  host.innerHTML='';host.setAttribute('role','img');host.setAttribute('aria-label',(options.label||'Equipamentos')+' por '+items.map(x=>x.label+': '+fmt(x.value)).join(', '));
  if(!items.length||total<=0){host.innerHTML='<div class="visual-empty">Não há dados para exibir com os filtros atuais.</div>';return}

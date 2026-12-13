@@ -122,7 +122,7 @@
   html[data-livion-app=vtal][data-livion-theme=light]{--lv-accent:#6941c6;--lv-action-ink:#55369b;--lv-action-line:#d9cef2;--lv-action-over:#efeafd}
   html[data-livion-app=claro][data-livion-theme=light]{--lv-accent:#c81f2b;--lv-action-ink:#912330;--lv-action-line:#e3c9ce;--lv-action-over:#fdeff1}
   html[data-livion-app=claro][data-livion-theme=dark]{--lv-accent:#ffacb2;--lv-action-ink:#ffd3d6;--lv-action-line:#73464e;--lv-action-over:#482630;--lv-action:#552833;--lv-page:#151317;--lv-panel:#221e24;--lv-layer:#342d36;--lv-line:#544853}
-  html[data-livion-app=claro][data-livion-theme=dark] :is(.hero,.tab,.btn.outline,.btn.soft,.pager button,.uf-tile,.donut:after,.map-error-list button,.geo-choice,.weekly-actions,.weekly-card,.filters,.filters label) {background:var(--lv-panel)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important}
+  html[data-livion-app=claro][data-livion-theme=dark] :is(.hero,.tab,.btn.outline,.btn.soft,.pager button,.uf-tile,.map-error-list button,.geo-choice,.weekly-actions,.weekly-card,.filters,.filters label) {background:var(--lv-panel)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important}
   html[data-livion-app=claro][data-livion-theme=dark] .tab.active{background:#712734!important;color:white!important}
   html[data-livion-app=claro][data-livion-theme=dark] .hero{border-top:4px solid #c81f2b!important;border-image:none}
   html[data-livion-app=claro][data-livion-theme=dark] .livion{background:white;border-radius:6px}
@@ -256,7 +256,26 @@
     outline:2px solid var(--lv-focus);outline-offset:2px;
   }
 
-  /* Claro: keep data colors on the chart, use neutral dark surfaces for text. */
+  /* Chart segments and their legend dots use the same color in both render paths. */
+  html[data-livion-theme=dark][data-livion-app=claro] {
+    --claro-serie-0:#ff8189; --claro-serie-1:#61c8ed; --claro-serie-2:#f6bd64;
+    --claro-serie-3:#e95167; --claro-serie-4:#60c896; --claro-serie-5:#afbed0;
+    --claro-serie-7:#739ee6; --claro-serie-8:#ca9feb;
+  }
+  html[data-livion-theme=dark][data-livion-app=claro] .donut::after {
+    inset:19%;background:var(--lv-panel);box-shadow:none;
+  }
+  html[data-livion-theme=dark][data-livion-app=claro] .donut {container-type:inline-size}
+  html[data-livion-theme=dark][data-livion-app=claro] .donut-center b {font-size:clamp(16px,12cqi,26px)}
+  html[data-livion-theme=dark][data-livion-app=claro] .donut-center small {
+    font-size:clamp(9px,5.7cqi,11px);letter-spacing:normal;text-transform:none;
+  }
+  html[data-livion-theme=dark][data-livion-app=claro] .line-grid {stroke:var(--lv-line)}
+  html[data-livion-theme=dark][data-livion-app=claro] .line-point {stroke:var(--lv-panel)}
+  html[data-livion-theme=dark][data-livion-app=claro] :is(.line-axis-label,.line-value-label) {fill:var(--lv-ink)}
+  html[data-livion-theme=dark][data-livion-app=claro] .leaflet-tooltip.map-tooltip {background:var(--lv-layer)}
+  html[data-livion-theme=dark][data-livion-app=claro] .leaflet-control-zoom a {background:var(--lv-panel)}
+
   html[data-livion-theme=dark][data-livion-app=claro] body :is(
     .stage-card,.insight,.legend-row,.visual-empty,.movement-item,.partner,.notice-contract,.family-chip,.close,
     .security-note,.map-loading,.map-info-control,.map-legend-control,.br-map-tooltip,.br-map-summary,.br-map-legend,
