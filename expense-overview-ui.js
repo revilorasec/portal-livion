@@ -6,12 +6,37 @@ function overviewPayments(person){return ExpenseOverview.paymentsInPeriod(reimbu
 function guardExpensePerson(id){
   if(!B||!ExpenseOverview.canRead(B.user,id)){flash('Acesso restrito ao titular e ao administrador.');return false}return true;
 }
+let directoryScroll=0;
+function filterExpenseDirectory(){
+ const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const query=normalize($('directorySearch').value);
+ const cards=$('peopleGrid').querySelectorAll('.person-card');
+ let count=0;
+ for(const card of cards){
+   const match=normalize(card.querySelector('.person-title').textContent).includes(query);
+   card.classList.toggle('hidden',!match);if(match)count++;
+ }
+ $('directoryEmpty').classList.toggle('hidden',!cards.length||!!count);
+}
 function initializeExpenseOverview(){
-  const period=ExpenseOverview.currentMonth();$('periodFrom').value=period.from;$('periodTo').value=period.to;
+ $('directorySearch').oninput=filterExpenseDirectory;
+ let appliedPeriod;
+ $('periodControls').ontoggle=()=>{
+   if(!$('periodControls').open&&appliedPeriod){
+     $('periodFrom').value=appliedPeriod.from;$('periodTo').value=appliedPeriod.to;$('periodError').textContent='';
+   }
+ };
+ function labelPeriod(){
+   appliedPeriod=expensePeriod();
+   const date=d=>d.split('-').reverse().join('/');
+   $('periodLabel').textContent=date(appliedPeriod.from)+' – '+date(appliedPeriod.to);
+   $('periodControls').open=false;
+ }
+  const period=ExpenseOverview.currentMonth();$('periodFrom').value=period.from;$('periodTo').value=period.to;labelPeriod();
   const apply=()=>{
     $('periodError').textContent=expensePeriodValid()?'':'Informe um período válido, com início anterior ou igual ao fim.';
     if(!expensePeriodValid())return;
-    renderExpenseDashboard();renderExpensePeople();renderApprovals();renderReimbursements();
+    labelPeriod();renderExpenseDashboard();if($('people').classList.contains('active'))renderExpensePeople();renderApprovals();renderReimbursements();
   };
   $('applyPeriod').onclick=apply;$('currentMonth').onclick=()=>{const p=ExpenseOverview.currentMonth();$('periodFrom').value=p.from;$('periodTo').value=p.to;apply()};
   $('allHistory').onclick=()=>{
@@ -20,13 +45,13 @@ function initializeExpenseOverview(){
   };
   for(const id of ['personKind','personApproval','personPayment'])$(id).onchange=renderExpensePersonDetail;
   $('personSearch').oninput=renderExpensePersonDetail;
-  $('peopleBack').onclick=()=>{selectedExpensePerson=null;history.replaceState(null,'',location.pathname+location.search);renderExpensePeople()};
+  $('peopleBack').onclick=()=>{selectedExpensePerson=null;history.replaceState(null,'',location.pathname+location.search);renderExpensePeople();window.scrollTo(0,directoryScroll)};
   $('personXlsx').onclick=()=>exportExpensePerson(false);$('personPdf').onclick=()=>exportExpensePerson(true);
   $('dashboardPeople').onclick=()=>showView('people');
   $('dashboardApprove').onclick=()=>showView('approvals');$('dashboardReimburse').onclick=()=>showView('reimbursements');$('dashboardPaid').onclick=()=>showView('paid');
   $('catalogEvents').onclick=()=>showView('events');$('catalogAgenda').onclick=()=>showView('agenda');$('catalogAudit').onclick=()=>showView('audit');
   $('personNew').onclick=()=>{clearForm();showView('new')};
-  window.addEventListener('hashchange',()=>{if(B)routeExpensePerson()});
+  window.addEventListener('hashchange',()=>{if(!B)return;if(!location.hash&&selectedExpensePerson!==null){selectedExpensePerson=null;renderExpensePeople();window.scrollTo(0,directoryScroll)}else routeExpensePerson()});
 }
 function routeExpensePerson(){
   const id=new URLSearchParams(location.hash.slice(1)).get('pessoa');
@@ -34,7 +59,7 @@ function routeExpensePerson(){
 }
 function focusRecordedReimbursement(paidAt){
   if(ExpenseOverview.inPeriod(paidAt,expensePeriod()))return;
-  const period=ExpenseOverview.currentMonth(new Date(paidAt));$('periodFrom').value=period.from;$('periodTo').value=period.to;
+  const period=ExpenseOverview.currentMonth(new Date(paidAt));$('periodFrom').value=period.from;$('periodTo').value=period.to;$('applyPeriod').click();
 }
 function expenseMetricHTML(title,metric,note){return `<small>${esc(title)}</small><div class="n">${money(metric.amount)}</div><span class="metric-count">${metric.count} lançamento(s)${note?' · '+esc(note):''}</span>`}
 function renderExpenseDashboard(){
@@ -69,9 +94,10 @@ function renderExpensePeople(){
     const s=ExpenseOverview.summary(expenses,reimbursements,B.user,expensePeriod(),p.id);
     return `<button class="person-card ${own?'is-own':''} ${String(selectedExpensePerson)===String(p.id)?'is-active':''}" data-open-person="${esc(p.id)}"><span class="person-title"><span class="person-initial" aria-hidden="true">${esc(String(p.name).slice(0,1))}</span>${esc(p.name)}${own?' <small>Você</small>':''}</span><span class="person-values"><span><small>Despesas do período</small><strong>${money(s.total.amount)}</strong></span><small>${s.total.count?s.total.count+' lançamento(s)':'Sem despesas no período'}</small></span></button>`;
   }).join('')||'<div class="empty">Nenhuma pessoa com despesa reembolsável ou compra não reembolsável registrada.</div>';
+  filterExpenseDirectory();
   $('peopleGrid').querySelectorAll('[data-open-person]').forEach(el=>el.onclick=()=>{
-    if(!guardExpensePerson(el.dataset.openPerson))return;selectedExpensePerson=el.dataset.openPerson;
-    history.replaceState(null,'',location.pathname+location.search+'#pessoa='+encodeURIComponent(selectedExpensePerson));renderExpensePeople();
+    if(!guardExpensePerson(el.dataset.openPerson))return;directoryScroll=window.scrollY;selectedExpensePerson=el.dataset.openPerson;
+    history.pushState({person:true},'',location.pathname+location.search+'#pessoa='+encodeURIComponent(selectedExpensePerson));renderExpensePeople();window.scrollTo(0,0);
   });
   const selected=selectedExpensePerson!==null&&guardExpensePerson(selectedExpensePerson);
   $('peopleDirectory').classList.toggle('hidden',!!selected);$('personPanel').classList.toggle('hidden',!selected);
@@ -121,3 +147,29 @@ function exportExpensePerson(pdf){
   const win=window.open('','_blank');if(!win)return alert('Permita a janela do relatório para salvar o PDF.');win.opener=null;
   win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${esc(title)}</title><style>body{font:12px Arial;color:#243747;margin:24px}h1{font-size:22px}article{border-bottom:1px solid #ddd;padding:10px 0;break-inside:avoid}p{margin:4px 0}@page{size:A4;margin:15mm}</style><h1>${esc(title)}</h1><p>Período: ${esc(p.from)} a ${esc(p.to)}. Despesas pela data da compra; reembolsos pela data efetiva do pagamento.</p><p>Rascunhos e cancelados fora dos totais. Baixa bancária e pagamento da fatura não confirmados pelo histórico.</p><h2>Despesas no filtro</h2>${rows.map(row=>`<article>${Object.entries(row).map(([k,v])=>`<p><b>${esc(k)}:</b> ${esc(typeof v==='number'?money(v):v)}</p>`).join('')}</article>`).join('')}<h2>Reembolsos pagos no período</h2>${paid.map(row=>`<article>${Object.entries(row).map(([k,v])=>`<p><b>${esc(k)}:</b> ${esc(typeof v==='number'?money(v):v)}</p>`).join('')}</article>`).join('')}</html>`);win.document.close();win.focus();win.print();
 }
+/* The Excel dependency is only needed for an authorized export. Keep PDF and
+   spreadsheet-free workflows available even when the CDN is unreachable. */
+let expenseExcelLoading;
+function loadExpenseExcel(){
+ if(!expenseExcelLoading){
+   expenseExcelLoading=new Promise((resolve,reject)=>{
+     const script=document.createElement('script');
+     const timer=setTimeout(()=>{script.remove();reject()},15000);
+     script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+     script.onload=()=>{clearTimeout(timer);if(window.XLSX)resolve();else reject()};
+     script.onerror=()=>{clearTimeout(timer);reject()};
+     document.head.appendChild(script);
+   }).finally(()=>{expenseExcelLoading=null});
+ }
+ return expenseExcelLoading;
+}
+document.addEventListener('click',async event=>{
+ const button=event.target.closest('#personXlsx,#exportExpenses,#queueXlsx');
+ if(!button||window.XLSX||button.disabled||!B?.permissions.export)return;
+ event.preventDefault();event.stopImmediatePropagation();
+ const label=button.textContent,person=selectedExpensePerson;
+ button.disabled=true;button.textContent='Carregando Excel…';
+ try{await loadExpenseExcel()}catch{flash('Excel indisponível. Confira a conexão e tente novamente.');return}
+ finally{button.disabled=false;button.textContent=label}
+ if(button.isConnected&&button.getClientRects().length&&person===selectedExpensePerson&&B.permissions.export)button.click();
+},true);
