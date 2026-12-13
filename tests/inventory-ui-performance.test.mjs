@@ -16,6 +16,7 @@ test('buscas e datas funcionam com catálogo grande sem reconstruir dados a cada
     const page=await browser.newPage(),errors=[],writes=[];
     page.on('pageerror',error=>errors.push(error.message));
     const stock=Array.from({length:1000},(_,i)=>({product_id:'P'+i,pn:'PN-'+String(i).padStart(4,'0'),description:'Componente de teste '+i,unit:'UNIDADE',balance:20,min_stock:2,status:'ATIVO',stock_status:'OK',item_type:'Componente'}));
+    Object.assign(stock[0], {is_favorite:true, stock_status:'ZERADO', balance:0});
     const requesters=Array.from({length:100},(_,i)=>({requester_id:'R'+i,name:'Pessoa '+i,status:'ATIVO'}));
     const recent=Array.from({length:5000},(_,i)=>({movement_id:'M'+i,product_id:'P'+i%1000,requester_id:'R'+i%100,movement_type:'SAIDA',quantity:1,user_email:'pessoa@example.invalid',occurred_at:'2026-11-18T12:00:00Z',recorded_at:'2026-11-18T12:00:01Z',source:'PORTAL',purpose:'CONSUMO_INTERNO'}));
     const fixture={stock,recent,requesters,suppliers:[],parts:[],catalog:[],monthly:[],consumption:[],dashboard:{},registry_merges:[],portal_users:[],permissions:{product:true,entry:true,exit:true,viewValues:true,export:true},user:{name:'Teste',email:'test@example.invalid',profile:'ADMINISTRADOR',administrator:true}};
@@ -39,6 +40,20 @@ test('buscas e datas funcionam com catálogo grande sem reconstruir dados a cada
     });
     await page.goto('https://inventory.test/estoque.html');
     await page.waitForFunction(()=>!!document.querySelector('#stockBody tr[data-row-product]'));
+    // A populated dashboard exposes pale rows and stale canvas labels that a shell check misses.
+    await page.click('[data-livion-toggle]');
+    await page.waitForSelector('#stockHealthChart[aria-label*="99,9%"]');
+    const appearance=await page.evaluate(()=>{
+      const canvas=document.querySelector('#stockHealthChart');
+      const {width:w,height:h}=canvas;
+      const pixels=canvas.getContext('2d').getImageData(w*.34,h*.4,w*.32,h*.12).data;
+      const hasBrightText=pixels.some((v,i)=>i%4===0&&v>210&&pixels[i+1]>210&&pixels[i+2]>210);
+      const surfaces=['.health-legend button','.favorite-row','.alert-dashboard-row','.recent-dashboard-row','.chart-summary span','.card-action'];
+      return {hasBrightText, backgrounds:surfaces.map(selector=>getComputedStyle(document.querySelector(selector)).backgroundColor)};
+    });
+    assert.equal(appearance.hasBrightText,true);
+    for(const bg of appearance.backgrounds) assert.match(bg,/^rgb\([0-9]{1,2},/);
+    await page.click('[data-livion-toggle]');
     await page.locator('.nav button[data-v="movements"]').click();
     await page.waitForFunction(()=>document.querySelectorAll('#movBody tr[data-movement-id]').length===5000);
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
