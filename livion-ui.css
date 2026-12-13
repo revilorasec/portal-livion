@@ -1,14 +1,22 @@
 /* Common controls for the portal and opt-in modules. */
 :root {
-  --livion-brand:#153f70;
+  /* Logo: #194682 and #FCD500. Use low-chroma tints on controls. */
+  --livion-brand:#194682;
   --livion-text:#182c42;
   --livion-muted:#53687c;
   --livion-bg:#f6f8fa;
   --livion-line:#dce4eb;
-  --livion-active:#eaf1fa;
-  --livion-action:#fbe6d5;
-  --livion-action-ink:#753b16;
-  --livion-action-border:#e6bc9b;
+  --livion-active:#eef3f8;
+  --livion-action:#eaf0f6;
+  --livion-action-ink:#345374;
+  --livion-action-border:#ccd9e5;
+  --livion-action-hover:#e4ecf4;
+  --livion-action-pressed:#dfe8f1;
+  --livion-secondary:#fcf9ed;
+  --livion-secondary-ink:#615634;
+  --livion-secondary-border:#e8e2ca;
+  --livion-secondary-hover:#f9f5e4;
+  --livion-secondary-pressed:#f6f1dc;
   --livion-radius:10px;
   --livion-font:system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;
@@ -20,22 +28,37 @@ body:is(.livion-portal,.expense-app) {
 }
 body:is(.livion-portal,.expense-app) .btn,
 body:is(.livion-portal,.expense-app) .btn:is(.primary,.good,.bad,.danger,.warn) {
-  --fill:#f1f4f7;--ink:#284260;--edge:#d5dee7;--pressed:#e3ebf2;
+  --fill:#fafbfd;--ink:#435c76;--edge:#dce3eb;--hover:#f4f7fa;--pressed:#eef2f6;
   border:1px solid var(--edge);background:var(--fill);color:var(--ink);
   border-radius:var(--livion-radius);min-height:42px;padding:9px 14px;
   font:600 14px/1.35 var(--livion-font);box-shadow:none;transform:none;
   transition:background-color .12s;touch-action:manipulation;white-space:normal;
 }
 body:is(.livion-portal,.expense-app) .btn:is(.primary,.good) {
-  --fill:var(--livion-action);--ink:var(--livion-action-ink);--edge:var(--livion-action-border);--pressed:#f5d7bf;
+  --fill:var(--livion-action);--ink:var(--livion-action-ink);--edge:var(--livion-action-border);--hover:var(--livion-action-hover);--pressed:var(--livion-action-pressed);
+}
+body:is(.livion-portal,.expense-app) .btn:is(.install,.warn,.secondary),
+.livion-portal .top-actions #installBtn {
+  --fill:var(--livion-secondary);--ink:var(--livion-secondary-ink);--edge:var(--livion-secondary-border);
+  --hover:var(--livion-secondary-hover);--pressed:var(--livion-secondary-pressed);
 }
 body:is(.livion-portal,.expense-app) .btn:is(.danger,.bad) {
-  --fill:#fcedec;--ink:#902f33;--edge:#ebc4c4;--pressed:#f8dfdc;
+  --fill:#fcf7f7;--ink:#87454a;--edge:#eadadc;--hover:#faf2f2;--pressed:#f7ebec;
 }
-body:is(.livion-portal,.expense-app) .btn:disabled {opacity:1;--fill:#f3f5f7;--ink:#677483;--edge:#e6ebef;cursor:not-allowed}
-@media(hover:hover){body:is(.livion-portal,.expense-app) .btn:hover:not(:disabled){background:var(--pressed)}}
+body:is(.livion-portal,.expense-app) .btn:disabled {
+  opacity:1;background:#f6f7f9;color:#687584;border-color:#e6ebef;cursor:not-allowed;
+}
+.livion-portal :is(.app-group-tab.active,.sidebar button.active,.workspace-app.active,.workspace-mobile-switcher select),
+.expense-app :is(.catalog-tab.active,.nav button.active,.nav button:hover) {
+  background:var(--livion-active);color:var(--livion-action-ink);border-color:var(--livion-action-border);
+  box-shadow:none;font-weight:600;
+}
+.expense-app .person-card:is(.is-own,.is-active){background:#f7f9fc;border-color:var(--livion-action-border)}
+.livion-portal .workspace-bar .workspace-app.active{background:var(--livion-active);box-shadow:none}
+.livion-portal .workspace-mobile-switcher select{font-weight:600}
+@media(hover:hover){body:is(.livion-portal,.expense-app) .btn:hover:not(:disabled){background:var(--hover)}}
 body:is(.livion-portal,.expense-app) .btn:active:not(:disabled){background:var(--pressed)}
-body:is(.livion-portal,.expense-app) :focus-visible {outline:3px solid #28669f;outline-offset:2px}
+body:is(.livion-portal,.expense-app) :focus-visible {outline:2px solid #557797;outline-offset:2px}
 body:is(.livion-portal,.expense-app) :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea) {
   border-color:#adbcc9;border-radius:var(--livion-radius);color:var(--livion-text);min-width:0;max-width:100%;
 }
