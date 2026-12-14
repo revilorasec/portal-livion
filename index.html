@@ -40,7 +40,7 @@ const API='https://kvfjjtkwxxbvzlicwnrz.supabase.co/functions/v1/portal-api';
 const CLIENT='88cf5cba-9f67-467d-8a51-9638200bed52',TENANT='911e1aee-070e-421b-ae71-439f01c2263e';
 const REDIRECT=new URL('./',window.location.href).href;
 const GRAPH_INVITE_SCOPE='User.Invite.All';
-const PORTAL_VERSION='2026.12.13.5';
+const PORTAL_VERSION='2026.12.14.1';
 const TRUSTED_DEVICE_KEY='livion.portal.trusted-device.v1',LOGIN_AFTER_TRUST_KEY='livion.portal.login-after-trust.v1';
 let msalApp,ctx,token,catalog,users=[],audit=[],editing=null,currentApp=null;
 let portalAuthError='';
@@ -178,12 +178,30 @@ accountToggle.onclick=()=>accountToggle.setAttribute('aria-expanded',String(acco
 document.addEventListener('click',e=>{if(!accountToggle.contains(e.target))closeAccount()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&accountToggle.getAttribute('aria-expanded')==='true'){closeAccount();accountToggle.focus()}});
 let openingApp=false;
+function startRhSession(frame){
+ const origin='https://revilorasec.github.io',url=new URL(frame.src);
+ if(url.origin!==origin||url.pathname!=='/rh-livion/'||currentApp?.key!=='rh')return;
+ const identity=ctx?.user?.email?.toLowerCase();
+ const channel=new MessageChannel(),port=channel.port1;
+ const active=()=>currentApp?.key==='rh'&&frame.src===url.href&&ctx?.user?.email?.toLowerCase()===identity;
+ port.onmessage=async event=>{
+  if(event.data?.type!=='RH_REFRESH'||!identity||!active())return;
+  const {requestId}=event.data;
+  try{
+   await refreshPortalToken(true);
+   const fresh=await api('/context');
+   if(!active()||fresh.user?.email?.toLowerCase()!==identity||!fresh.apps?.includes('rh'))throw Error('FORBIDDEN');
+   port.postMessage({requestId,token});
+  }catch{port.postMessage({requestId,error:'SESSION_EXPIRED'})}
+ };
+ frame.contentWindow.postMessage({type:'PORTAL_SESSION',token,context:ctx},origin,[channel.port2]);
+}
 async function openApp(a){
  if(openingApp)return;
  openingApp=true;
  const button=Array.from($('appCards').querySelectorAll('[data-open]')).find(b=>b.dataset.open===a.key);
  if(button){button.disabled=true;button.textContent='Abrindo…'}
- try{ctx=await api('/context');if(!ctx.apps.includes(a.key))throw new Error('FORBIDDEN');const fresh=(Array.isArray(ctx.appCatalog)?ctx.appCatalog.find(x=>x.key===a.key):null)||a;a=fresh;if(RETIRED_APP_KEYS.has(a.key))throw new Error('FORBIDDEN');currentApp=a;const currentUrl=new URL(location.href);currentUrl.searchParams.set('app',a.key);history.replaceState(null,'',currentUrl);$('workspaceInstall').title='Instalar '+a.title;renderWorkspaceApps();$('workspaceVersion').textContent=appVersion(a);$('workspaceInstall').classList.toggle('hidden',!INSTALLABLE_APP_KEYS.has(a.key));$('openExternal').classList.toggle('hidden',['reparos-claro','desempenho-funcionarios','expedicao'].includes(a.key));const frame=$('workspaceFrame');frame.onload=()=>{stampFrameVersion(frame,a);if(a.key==='rh'){try{frame.contentWindow.postMessage({type:'PORTAL_SESSION',token,context:ctx},'https://revilorasec.github.io')}catch(e){console.warn('RH session bridge',e)}}};const appUrl=new URL(a.href,location.href);appUrl.searchParams.set('_portal',PORTAL_VERSION);frame.src=appUrl.href;$('workspace').classList.remove('hidden');requestAnimationFrame(()=>$('workspaceApps').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'}))}catch{alert('Seu acesso mudou ou expirou. Entre novamente.')}finally{openingApp=false;if(button){button.disabled=false;button.textContent='Abrir'}}}
+ try{ctx=await api('/context');if(!ctx.apps.includes(a.key))throw new Error('FORBIDDEN');const fresh=(Array.isArray(ctx.appCatalog)?ctx.appCatalog.find(x=>x.key===a.key):null)||a;a=fresh;if(RETIRED_APP_KEYS.has(a.key))throw new Error('FORBIDDEN');currentApp=a;const currentUrl=new URL(location.href);currentUrl.searchParams.set('app',a.key);history.replaceState(null,'',currentUrl);$('workspaceInstall').title='Instalar '+a.title;renderWorkspaceApps();$('workspaceVersion').textContent=appVersion(a);$('workspaceInstall').classList.toggle('hidden',!INSTALLABLE_APP_KEYS.has(a.key));$('openExternal').classList.toggle('hidden',['reparos-claro','desempenho-funcionarios','expedicao'].includes(a.key));const frame=$('workspaceFrame');frame.onload=()=>{stampFrameVersion(frame,a);if(a.key==='rh'){try{startRhSession(frame)}catch(e){console.warn('RH session bridge',e)}}};const appUrl=new URL(a.href,location.href);appUrl.searchParams.set('_portal',PORTAL_VERSION);frame.src=appUrl.href;$('workspace').classList.remove('hidden');requestAnimationFrame(()=>$('workspaceApps').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'}))}catch{alert('Seu acesso mudou ou expirou. Entre novamente.')}finally{openingApp=false;if(button){button.disabled=false;button.textContent='Abrir'}}}
 $('workspaceHome').onclick=()=>{const homeUrl=new URL(location.href);homeUrl.searchParams.delete('app');history.replaceState(null,'',homeUrl);$('workspace').classList.add('hidden');$('workspaceFrame').src='about:blank';currentApp=null;$('settingsView').classList.add('hidden');$('home').classList.remove('hidden')};$('workspaceInstall').onclick=()=>currentApp&&window.open('./install-app.html?app='+encodeURIComponent(currentApp.key),'_blank','noopener');$('openExternal').onclick=()=>currentApp&&window.open(currentApp.href,'_blank','noopener');
 $('configBtn').onclick=()=>openSettings();$('homeLink').onclick=e=>{e.preventDefault();$('settingsView').classList.add('hidden');$('home').classList.remove('hidden')};
 async function openSettings(){$('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.tab==='users'));$('home').classList.add('hidden');$('settingsView').classList.remove('hidden');catalog=await api('/catalog');users=(await api('/users')).users||[];renderTab('users')}
