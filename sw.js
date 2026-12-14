@@ -1,4 +1,4 @@
-const CACHE='portal-livion-v74-mobile';
+const CACHE='portal-livion-v75-rh';
 const SHELL=['./','./index.html','./offline.html','./portal-theme.css?v=8','./livion-ui.css?v=2','./unified-nav.css?v=4','./livion-logo.svg','./msal-browser.min.js','./manifest.webmanifest','./app-installers.js?v=1','./livion-appearance.js?v=3','./livion-appearance.css?v=4'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
