@@ -72,6 +72,14 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
   if(path==='/api/fiscal/config'){const [config,cert,nfeProof,nfseProof]=await Promise.all([getConfig(repo),certificateMetadata(repo),repo.fiscalProof('NFE'),repo.fiscalProof('NFSE')]);
    const counters=await repo.fiscalCounters?.()||[];return {config,certificate:cert,canEmit:canEmit(ctx),administrator:ctx.administrator,productionReady,nfseTransportReady:await nfseTransportReady(),nextNumbers:Object.fromEntries(['NFE','NFSE'].map(kind=>[kind,counters.find(c=>c.kind===kind&&Number(c.series)===Number(config[kind].series))?.next_number||config[kind].start])),homologation:{NFE:!!nfeProof,NFSE:!!nfseProof}};
   }
+  const byDraft=path.match(/^\/api\/fiscal\/nfe\/rascunho\/(\d+)$/);
+  if(byDraft){
+   requireAccess(ctx,'RHCS','visualizar');
+   const environment=Number(params.get('ambiente'));
+   if(![1,2].includes(environment))fail('Informe o ambiente da emissão.');
+   const doc=await repo.fiscalNFeBySource(byDraft[1],environment);
+   return {documento:doc?fiscalSummary(doc):null};
+  }
   if(path==='/api/fiscal/documentos')return {documentos:await repo.fiscalList()};
   if(path==='/api/fiscal/parametros-nfse'){
    if(!ctx.administrator)throw new AppError(403,'FORBIDDEN','Somente o administrador pode testar a parametrização fiscal.');
@@ -119,7 +127,14 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
    if(body.previewOnly===true)return {id:source.id,kind,onlyHomologation:true};
    return emit(repo,{kind,source_id:source.id,environment:2},context);
   }
-  if(path==='/api/fiscal/emitir')return emit(repo,body,context);
+  if(path==='/api/fiscal/emitir'){
+   // A repeated request after authorization must never reserve, sign or transmit again.
+   if(body.kind==='NFE'&&Number(body.environment)===1){
+    const existing=await repo.fiscalNFeBySource(body.source_id,1);
+    if(existing&&['AUTORIZADO','CANCELADO'].includes(existing.status))return fiscalSummary(existing);
+   }
+   return emit(repo,body,context);
+  }
   const rejectedRetry=path.match(/^\/api\/fiscal\/documentos\/([0-9a-f-]{36})\/revalidar$/i);
   if(rejectedRetry){const doc=await repo.fiscalGet(rejectedRetry[1]);if(doc.status!=='REJEITADO')throw new AppError(409,'FISCAL_RETRY','A revalidação se aplica somente a documento rejeitado pelo Fisco.');if(doc.environment===1&&body.confirmar!==true)fail('Confirme a transmissão da nota real após a correção.');return emit(repo,{kind:doc.kind,source_id:doc.source_id,environment:doc.environment},context);}
   if(path==='/api/fiscal/validar'){const {kind,payload}=await getPayload(repo,body),issuer=(await repo.data('DADOSEMPRESA'))[0];build(kind,{issuer,payload,number:1,series:kind==='NFE'?889:100,environment:2,cnf:12345678,issuedAt:issuerDate(new Date().toISOString())});return {ok:true};}

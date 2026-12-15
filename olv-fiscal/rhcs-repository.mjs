@@ -39,6 +39,12 @@ export class RhcsRepository {
   async fiscalUpdate(doc,patch,actor){return (await this.request('/rest/v1/rpc/olv_rhcs_fiscal_update',{method:'POST',body:JSON.stringify({p_id:doc.id,p_version:doc.version,p_patch:patch,p_actor:actor})})).json();}
   async fiscalGet(id){if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(400,'FISCAL_ID','Documento inválido.');const [doc]=await (await this.request('/rest/v1/olv_rhcs_fiscal_documents?id=eq.'+id+'&select=*')).json();if(!doc)throw new AppError(404,'FISCAL_NOT_FOUND','Documento fiscal não encontrado.');return doc;}
   async fiscalByKey(key){if(!/^\d{44}$/.test(key))throw new AppError(400,'FISCAL_KEY','Chave inválida.');return (await (await this.request('/rest/v1/olv_rhcs_fiscal_documents?kind=eq.NFE&environment=eq.1&access_key=eq.'+key+'&select=id&limit=1')).json())[0]||null;}
+  async fiscalNFeBySource(id,environment){
+    if(!/^[1-9]\d{0,15}$/.test(String(id))||![1,2].includes(environment))throw new AppError(400,'DRAFT_ID','Rascunho ou ambiente inválido.');
+    const path='/rest/v1/olv_rhcs_fiscal_documents?kind=eq.NFE&environment=eq.'+environment+'&source_id=eq.'+id+
+      '&select=id,kind,environment,series,number,source_id,status,access_key,authorized_key,protocol,receipt,last_error,created_at,updated_at&limit=1';
+    return (await (await this.request(path)).json())[0]||null;
+  }
   async fiscalDraftLinks(ids){
     const links=[];
     if(!ids.every(id=>Number.isSafeInteger(id)&&id>0))throw new AppError(400,'DRAFT_ID','Identificação do rascunho inválida.');

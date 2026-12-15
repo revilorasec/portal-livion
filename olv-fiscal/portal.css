@@ -168,3 +168,19 @@ body:has(#painelArquivoFiscal[open]){overflow:hidden}
   #rtcFields .fiscal-itens select{padding-inline:6px;font-size:14px}
   #modalFundo #fiscalNfeForm #rtcFields{padding:10px!important}
 }
+
+/* Receipt for the completed operation replaces the editable wizard. */
+#nfeResultado{max-width:820px;margin:18px auto;scroll-margin-top:72px;text-align:left;overflow-wrap:anywhere}
+#nfeResultado:focus{outline:none}
+#nfeResultado .modal-corpo{display:grid;gap:12px;min-width:0}
+#nfeResultado .nfe-ambiente{color:var(--cinza-600);font-size:14px}
+#nfeResultado h1{margin:0;font-size:clamp(21px,3vw,27px)}
+#nfeResultado .nfe-downloads{display:flex;gap:12px;flex-wrap:wrap;padding:8px 0}
+#nfeResultado .btn{display:inline-flex;justify-content:center;align-items:center;white-space:normal;text-decoration:none;min-height:46px}
+#nfeResultado .nfe-ajuda{color:var(--cinza-600)}
+#nfeResultado .mono{overflow-wrap:anywhere;white-space:normal}
+#fiscalNfeStatus{scroll-margin-block:64px}
+@media(max-width:560px){
+  #nfeResultado .modal-corpo,#nfeResultado .acoes{padding:16px}
+  #nfeResultado .btn{width:100%}
+}

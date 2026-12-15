@@ -183,7 +183,10 @@ export async function writeWindows(repo,path,method,body,context){
   }
   const draft=path.match(/^\/api\/rascunho\/(\d+)$/);
   if(draft)return transaction(repo,['webDrafts','GNFEENTRADA','PRODUTOSNFEENTRADA','SICNOVO_DEVITENS','controls','columnTypes'],async data=>{
-    const current=data.webDrafts.find(d=>d.id===Number(draft[1])&&d.status==='RASCUNHO');if(!current)fail('Rascunho não encontrado.');
+    const current=data.webDrafts.find(d=>d.id===Number(draft[1]));
+    if(current&&['AUTORIZADO','CANCELADO'].includes(current.status))
+      throw new AppError(409,'DRAFT_FINALIZED','Esta NF-e já foi emitida. Abra Notas emitidas para consultar a situação e baixar o DANFE e o XML. Não transmita novamente.');
+    if(!current||current.status!=='RASCUNHO')fail('Rascunho não encontrado.');
     const items=body.itens?.map(patch=>({...current.itens.find(i=>Number(i.id)===Number(patch.id)),...patch}))||current.itens;
     const normalized=normalizeDraft({...current,...body,itens:items,infcpl:body.obs??current.infcpl});
     if(normalized.type!=='VENDA')await validateReturn(data,normalized,current.id);

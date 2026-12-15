@@ -56,7 +56,7 @@ async function respostaApi(r){
     throw new Error('Sua sessao expirou. Entre novamente para continuar.');
   }
   if(!j) throw new Error('O servidor retornou uma resposta inesperada. Atualize a pagina e tente novamente.');
-  if(!r.ok) throw new Error(j.erro||'Nao foi possivel concluir a operacao.');
+  if(!r.ok) throw Object.assign(new Error(j.erro||'Nao foi possivel concluir a operacao.'),{status:r.status,code:j.code});
   return j;
 }
 async function requisicaoComPrazo(url, opcoes={}, prazo=30000){
@@ -1185,6 +1185,10 @@ async function continuarRascunho(id){
   let r;
   try { r = await api(`/api/rascunho/${id}`); }
   catch(e){ $('#pagina').innerHTML = `<div class="topo"><div><h1>Continuar rascunho</h1></div></div><div class="aviso-leitura">${esc(e.message)}</div>`; return; }
+  if(['AUTORIZADO','CANCELADO'].includes(r.status)){
+    await window.olvMostrarNFeEmitida(id);
+    return;
+  }
   const ns = devNumeroSerieRascunho(r.numero);
   dev = {
     passo: 3, rascunho_id: id, romaneio_id: r.romaneio_id || null, rascunho_numero: r.numero,

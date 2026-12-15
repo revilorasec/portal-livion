@@ -12,8 +12,67 @@
  }
  async function consult(id,target){const data=await apiPost('/api/fiscal/documentos/'+id+'/consultar',{});target.innerHTML=result(data);return data;}
  document.addEventListener('click',async event=>{const button=event.target.closest('[data-fiscal-consult]');if(!button)return;button.disabled=true;try{await consult(button.dataset.fiscalConsult,button.closest('.portal-note'));}catch(error){alert(error.message);}finally{button.disabled=false;}});
+ const finalized=doc=>['AUTORIZADO','CANCELADO'].includes(doc?.status);
+ const inProgress=doc=>['ENVIANDO','PROCESSANDO','INCERTO'].includes(doc?.status);
+ function isSameNFe(doc,id,environment){
+  return doc?.kind==='NFE'&&String(doc.source_id)===String(id)&&Number(doc.environment)===environment&&
+    /^[0-9a-f-]{36}$/i.test(doc.id)&&!!doc.number&&doc.series!=null;
+ }
+ async function findNFe(id,environment){
+  const {documento}=await api('/api/fiscal/nfe/rascunho/'+encodeURIComponent(id)+'?ambiente='+environment);
+  if(documento!==null&&!isSameNFe(documento,id,environment))throw Error('Não foi possível identificar a NF-e desta operação.');
+  return documento;
+ }
+ function showNFeOutcome(id,environment,doc){
+  const prod=environment===1,done=finalized(doc),authorized=doc?.status==='AUTORIZADO';
+  const title=authorized?(prod?'NF-e autorizada':'NF-e autorizada em homologação'):
+    doc?.status==='CANCELADO'?'NF-e cancelada':'Confirmação pendente';
+  const number=doc?e(doc.number)+'/'+e(String(doc.series).padStart(3,'0')):'';
+  const notice=!prod?'Homologação · sem valor fiscal':authorized?'Produção · autorização confirmada pela SEFAZ':
+    doc?.status==='CANCELADO'?'Produção · documento cancelado':'Produção · aguarde a confirmação';
+  const files=done?`<div class="nfe-downloads">
+   <a class="btn" href="/api/fiscal/documentos/${doc.id}/pdf" download>Baixar DANFE (PDF)</a>
+   <a class="btn btn-claro" href="/api/fiscal/documentos/${doc.id}/xml" download>Baixar XML${authorized?' autorizado':''}</a>
+  </div>`:`<p role="alert">Não transmita novamente. Consulte a situação desta operação em Emissão web.</p>
+   <button type="button" class="btn" data-check-nfe>Verificar situação no portal</button><p role="status"></p>`;
+  const html=`<div id="nfeResultado" class="painel" tabindex="-1">
+   <div class="modal-corpo"><p class="nfe-ambiente">${notice}</p>
+   <h1>${title} ${number}</h1>
+   ${doc?.protocol?'<p>Protocolo de autorização <strong>'+e(doc.protocol)+'</strong></p>':''}
+   ${doc?.access_key?'<p>Chave de acesso <span class="mono">'+e(doc.access_key)+'</span></p>':''}
+   ${files}
+   ${done&&prod?'<p class="nfe-ajuda">Os arquivos também ficam disponíveis em Notas emitidas.</p>':''}</div>
+   <div class="acoes"><button type="button" class="btn btn-claro" data-open-history>${prod&&done?'Ver notas emitidas':'Abrir Emissão web'}</button></div>
+  </div>`;
+  cfgCache=null;
+  fecharModal(true);
+  $f('modalAcoes').replaceChildren();$f('modalCorpo').replaceChildren();
+  $f('pagina').innerHTML=html;
+  const panel=$f('nfeResultado');
+  const destination=prod&&done?'emitidas':'fiscal-emissao';
+  document.querySelectorAll('.menu a[data-pagina]').forEach(link=>link.classList.toggle('ativo',link.dataset.pagina===destination));
+  panel.querySelector('[data-open-history]').onclick=()=>irPara(destination);
+  const check=panel.querySelector('[data-check-nfe]');
+  if(check)check.onclick=async()=>{
+   check.disabled=true;
+   try{
+    const current=await findNFe(id,environment);
+    if(!panel.isConnected)return;
+    if(finalized(current)){showNFeOutcome(id,environment,current);return;}
+    panel.querySelector('[role=status]').textContent=current?'Situação atual no portal — '+current.status:'A autorização ainda não foi localizada.';
+   }catch{panel.querySelector('[role=status]').textContent='Consulta indisponível. Verifique em Emissão web antes de continuar.';}
+   finally{check.disabled=false;}
+  };
+  panel.focus();panel.scrollIntoView?.({block:'start'});
+ }
+ window.olvMostrarNFeEmitida=async id=>{
+  let doc;
+  try{doc=await findNFe(id,1);}catch{ /* Preserve the non-editable state if the lookup is unavailable. */ }
+  showNFeOutcome(id,1,doc);
+ };
  async function openNFe(id){
   const [draft,cfg]=await Promise.all([api('/api/rascunho/'+id),config(true)]);if(!cfg.canEmit)throw Error('Seu usuário não tem permissão de emissão fiscal.');
+  if(finalized(draft))return window.olvMostrarNFeEmitida(id);
   const tax=draft.fiscal||{csosn:draft.type==='VENDA'?'102':'400',pisCst:draft.type==='VENDA'?'99':draft.cfop.startsWith('5')?'01':'99',cofinsCst:draft.type==='VENDA'?'99':draft.cfop.startsWith('5')?'01':'99',pisRate:0,cofinsRate:0,ipiCst:draft.type==='VENDA'?'':'53',ipiEnq:'999'};
   $f('modalTitulo').textContent='Emitir NF-e · RH Comércio';$f('modalCorpo').innerHTML=`<p class="portal-note">${e(draft.dest.nome)} · CFOP ${e(draft.cfop)} · ${draft.itens.length} item(ns). A homologação usa a série 889 e não gera documento com validade fiscal.</p><form id="fiscalNfeForm"><div class="portal-form">${mode(cfg,'NFE',draft.onlyHomologation)}${select('Finalidade','fiscalPurpose',[['1','NF-e normal / retorno de conserto'],['4','Devolução de mercadorias']],tax.finalidade||'1')}${select('CSOSN','fiscalCsosn',[['102','102 - Sem permissão de crédito'],['103','103 - Isenção por faixa de receita'],['300','300 - Imune'],['400','400 - Não tributada pelo Simples'],['500','500 - ICMS cobrado anteriormente por ST']],tax.csosn)}${select('Pagamento','fiscalPayment',[['01','Dinheiro'],['15','Boleto bancário'],['17','PIX'],['18','Transferência bancária'],['90','Sem pagamento']],draft.type==='VENDA'?tax.paymentCode||'01':'90')}${select('CST PIS','fiscalPis',[['01','01 - Alíquota básica'],['04','04 - Tributação monofásica'],['06','06 - Alíquota zero'],['07','07 - Isenta'],['08','08 - Sem incidência'],['09','09 - Suspensão'],['49','49 - Outras saídas'],['99','99 - Outras operações']],tax.pisCst)}${input('Alíquota PIS (%)','fiscalPisRate',tax.pisRate||0,'type="number" min="0" max="100" step="0.0001"')}${select('CST COFINS','fiscalCofins',[['01','01 - Alíquota básica'],['04','04 - Tributação monofásica'],['06','06 - Alíquota zero'],['07','07 - Isenta'],['08','08 - Sem incidência'],['09','09 - Suspensão'],['49','49 - Outras saídas'],['99','99 - Outras operações']],tax.cofinsCst)}${input('Alíquota COFINS (%)','fiscalCofinsRate',tax.cofinsRate||0,'type="number" min="0" max="100" step="0.0001"')}${select('IPI','fiscalIpi',[['','Não informar IPI'],['53','53 - Saída não tributada']],tax.ipiCst)}${input('Código de enquadramento do IPI','fiscalIpiEnq',tax.ipiEnq||'999','maxlength="3"')}</div>${window.olvRTCForm(draft,tax)}<label style="display:flex;gap:8px;margin-top:16px"><input id="fiscalReviewed" type="checkbox" required><span>Conferi destinatário, CFOP, NCM, tributação e valores desta operação.</span></label><p id="fiscalNfeStatus" role="status"></p></form>`;
   $f('modalAcoes').innerHTML='<button class="btn btn-claro" onclick="fecharModal()">Voltar</button><button type="submit" form="fiscalNfeForm" class="btn">Assinar e transmitir NF-e</button>';$f('modalFundo').classList.add('aberto');
@@ -22,10 +81,48 @@
   const preview=document.createElement('button');preview.type='button';preview.className='btn btn-claro';preview.textContent='Salvar conferência e baixar rascunho';$f('modalAcoes').insertBefore(preview,$f('modalAcoes').lastElementChild);
   preview.onclick=async()=>{if(!$f('fiscalNfeForm').reportValidity())return;preview.disabled=true;try{const profile=readProfile();await apiPost('/api/fiscal/validar',{kind:'NFE',source_id:id,fiscal:profile});await apiPost('/api/rascunho/'+id,{fiscal:profile});const a=document.createElement('a');a.href='/api/devolucao/rascunho-pdf/'+draft.token;a.download='';document.body.appendChild(a);a.click();a.remove();$f('fiscalNfeStatus').textContent='Conferência salva e rascunho preparado. Nenhuma nota foi transmitida.';}catch(error){$f('fiscalNfeStatus').textContent=error.message;}finally{preview.disabled=false;}};
   const validate=document.createElement('button');validate.type='button';validate.className='btn btn-claro';validate.textContent='Conferir dados sem transmitir';validate.id='fiscalValidate';$f('modalAcoes').insertBefore(validate,$f('modalAcoes').lastElementChild);validate.onclick=async()=>{if(!$f('fiscalNfeForm').reportValidity())return;validate.disabled=true;try{await apiPost('/api/fiscal/validar',{kind:'NFE',source_id:id,fiscal:readProfile()});$f('fiscalNfeStatus').textContent='Campos e estrutura conferidos. Nenhuma nota foi transmitida.';}catch(error){$f('fiscalNfeStatus').textContent=error.message;}finally{validate.disabled=false;}};
-  $f('fiscalNfeForm').onsubmit=async event=>{event.preventDefault();const button=event.submitter,output=$f('fiscalNfeStatus'),environment=Number($f('fiscalEnvironment').value);if(environment===1&&!confirm('Emitir uma NOTA FISCAL REAL para '+draft.dest.nome+'? Confira os dados antes de confirmar.'))return;
-   button.disabled=true;output.textContent='Assinando e transmitindo. Aguarde a confirmação do Fisco…';try{const profile=readProfile();
-    await apiPost('/api/rascunho/'+id,{fiscal:profile});const doc=await apiPost('/api/fiscal/emitir',{kind:'NFE',source_id:id,environment,fiscal:profile});output.innerHTML=result(doc);cfgCache=null;if(draft.onlyHomologation&&$f('fiscalTestStatus'))$f('fiscalTestStatus').textContent='Resultado da tentativa em homologação: '+doc.status+'.';
-   }catch(error){output.textContent=error.message;}finally{button.disabled=false;}
+  const form=$f('fiscalNfeForm');
+  let busy=false;
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(busy||!form.isConnected||preview.disabled||validate.disabled||!form.reportValidity())return;
+   const output=$f('fiscalNfeStatus'),environment=Number($f('fiscalEnvironment').value);
+   if(environment===1&&!confirm('Emitir uma NOTA FISCAL REAL para '+draft.dest.nome+'? Confira os dados antes de confirmar.'))return;
+   busy=true;
+   let sent=false;
+   const controls=[...form.elements,...$f('modalAcoes').querySelectorAll('button')].filter(el=>!el.disabled);
+   try{
+    const profile=readProfile();
+    controls.forEach(el=>el.disabled=true);
+    form.setAttribute('aria-busy','true');
+    output.textContent='Salvando a conferência…';
+    await apiPost('/api/rascunho/'+id,{fiscal:profile});
+    if(!form.isConnected||!$f('modalFundo').classList.contains('aberto'))return;
+    output.textContent='Assinando e transmitindo. Aguarde a confirmação do Fisco…';
+    sent=true;
+    const doc=await apiPost('/api/fiscal/emitir',{kind:'NFE',source_id:id,environment,fiscal:profile});
+    if(!form.isConnected)return;
+    if(!isSameNFe(doc,id,environment))throw Error('A resposta não identifica a NF-e desta operação.');
+    if(finalized(doc)||inProgress(doc)){showNFeOutcome(id,environment,doc);return;}
+    output.innerHTML=result(doc);cfgCache=null;
+    output.scrollIntoView?.({block:'center'});
+   }catch(error){
+    // Read-only reconciliation. A closed draft or a lost response never retries the POST.
+    let current,lookupFailed=false;
+    try{current=await findNFe(id,environment);}catch{lookupFailed=true;}
+    if(!form.isConnected)return;
+    if(finalized(current)||inProgress(current)||(sent&&(lookupFailed||(!current&&!(error.status>=400&&error.status<500))))){
+     showNFeOutcome(id,environment,current);return;
+    }
+    output.textContent=error.message;
+    output.scrollIntoView?.({block:'center'});
+   }finally{
+    busy=false;
+    if(form.isConnected){
+     controls.forEach(el=>el.disabled=false);
+     form.removeAttribute('aria-busy');
+    }
+   }
   };
  }
  window.olvEmitirNFe=id=>openNFe(id).catch(error=>alert(error.message));

@@ -157,7 +157,7 @@ export async function readWindows(repo,path,params,ctx,{parseXML}={}){
   }
   const draft=path.match(/^\/api\/rascunho\/(\d+)$/);if(draft){
     const d=(await repo.data('webDrafts')).find(d=>d.id===Number(draft[1])&&d.status!=='EXCLUIDO');
-    if(!d)throw new AppError(404,'NOT_FOUND','Rascunho não encontrado.');const resolved=completeReturnDraft(d,d.type==='VENDA'?[]:await repo.data('GNFEENTRADA'));return {...resolved,transp:{...resolved.transp,...resolved.volumes},numero:d.nnf+'/'+(d.serie||'001'),cliente:d.dest.nome,cnpj:d.dest.cnpj,obs:d.infcpl,editavel:true};
+    if(!d)throw new AppError(404,'NOT_FOUND','Rascunho não encontrado.');const resolved=completeReturnDraft(d,d.type==='VENDA'?[]:await repo.data('GNFEENTRADA'));return {...resolved,transp:{...resolved.transp,...resolved.volumes},numero:d.nnf+'/'+(d.serie||'001'),cliente:d.dest.nome,cnpj:d.dest.cnpj,obs:d.infcpl,editavel:d.status==='RASCUNHO'};
   }
   if(path==='/api/certificados')return [];
   return undefined;
