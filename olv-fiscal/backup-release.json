@@ -1,12 +1,12 @@
 {
   "format": "OLV-RHCS-SOURCE",
-  "version": "0.3.4",
-  "createdAt": "2026-12-08",
+  "version": "0.3.5",
+  "createdAt": "2026-12-14",
   "files": [
     {
       "path": "lib/portal-registry.mjs",
       "bytes": 7210,
-      "sha256": "520a3c4e975ace3fc98c067b7846b6f05b8f3a3a6574d05409dfb9b9520ae32c"
+      "sha256": "7381d07fd49f80a949bbcf654919873cd4345a00a60a045ee2a3194882e8a6a1"
     },
     {
       "path": "manifest-olv-fiscal.webmanifest",
@@ -81,7 +81,7 @@
     {
       "path": "olv-fiscal/domain.mjs",
       "bytes": 9484,
-      "sha256": "35313917a639d23ea0583f1d3ec8363795a04cada8a6ac89d729893db37db67c"
+      "sha256": "515d9b12666556f7a34dda1631fe0df15297a6b3296bb671a04ec4b324154bad"
     },
     {
       "path": "olv-fiscal/fiscal-actions-pdf.mjs",
@@ -159,9 +159,14 @@
       "sha256": "77f4cc6bf16b6958228477604977dd5aac9547dc9f588605621c9ce6d1eee40c"
     },
     {
+      "path": "olv-fiscal/import-ui.js",
+      "bytes": 3486,
+      "sha256": "c77be24320993de597a39bbd9dd69ac69c13b59279b9260e447cf84dbb32d50f"
+    },
+    {
       "path": "olv-fiscal/index.html",
-      "bytes": 7148,
-      "sha256": "bae81dff388b258cf4b73ca32253f72a550e873842bf37ccb8c70960058ed8b5"
+      "bytes": 7196,
+      "sha256": "a6c6887faef881a22498c47af2295badbee177242093cf201b2d881b208fa722"
     },
     {
       "path": "olv-fiscal/nfse-node/README.md",
@@ -205,8 +210,8 @@
     },
     {
       "path": "olv-fiscal/portal.css",
-      "bytes": 807,
-      "sha256": "ad3fd8fc7e6e632d8207f919327f59524085f2890d90993593c6545c54365c3a"
+      "bytes": 4048,
+      "sha256": "40f533a9b0286bc239265fa9ccefe55778f3b5da28b5b2a4232bb8591ac31302"
     },
     {
       "path": "olv-fiscal/rhcs-certificate.mjs",
@@ -215,8 +220,8 @@
     },
     {
       "path": "olv-fiscal/rhcs-extensions.mjs",
-      "bytes": 11260,
-      "sha256": "d4321dbebd403f210e4f758602c9c4f8791c86f3b0a99cc45f1e44d62582c852"
+      "bytes": 11476,
+      "sha256": "e2680ef7f62c5604621ce3534b43c9fd95ec0503c5a9cc0ee4a77c53e802cfe2"
     },
     {
       "path": "olv-fiscal/rhcs-fiscal-diagnostics.mjs",
@@ -279,9 +284,14 @@
       "sha256": "604cca0c92ca6c95fafa8e44824d4b2064bcf11d2c3705ce84659cf4af0ea175"
     },
     {
+      "path": "olv-fiscal/xlsx-workbook.mjs",
+      "bytes": 1465,
+      "sha256": "20891e69e45afaa0238ac6d09249b2e0447fcd68cafde6c382e48ca8e34fff54"
+    },
+    {
       "path": "supabase/functions/olv-fiscal-hml-api/index.ts",
-      "bytes": 4747,
-      "sha256": "84dd2f6876fb6152d8e716d0fbe7581eb915943300d879b1ac66fa684b36ee71"
+      "bytes": 4149,
+      "sha256": "789d48689a9e2c8414ce0390d6bb919c926544f2aa1be53b127fa3bd64f69173"
     },
     {
       "path": "supabase/olv-fiscal-actions.sql",
@@ -301,7 +311,7 @@
     {
       "path": "supabase/olv-fiscal-hml-catalog.sql",
       "bytes": 1447,
-      "sha256": "92665d97601f6c0d8b11877ee6524e12411ab67537592b79e96330959ff4e744"
+      "sha256": "99ce32b94bb7c3b1e0158d077070a0ab217e8424ed29eb4a06206552eaa24f52"
     },
     {
       "path": "supabase/olv-fiscal-ledger.sql",

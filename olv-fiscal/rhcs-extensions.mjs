@@ -80,7 +80,9 @@ export function createExtensions({parseXML,forge,readWorkbook,testSefaz,fiscal,b
       const issuer=info.emit||{},address=issuer.enderEmit||{};
       const result={token,chave:key,numero:text(info.ide?.nNF),serie:text(info.ide?.serie),emitente:issuer.xNome,cnpj:issuer.CNPJ,data:text(info.ide?.dhEmi||info.ide?.dEmi),
         valor:Number(info.total?.ICMSTot?.vNF||0),dest_ok:isRecipient,duplicada:duplicate,itens:items,natureza:info.ide?.natOp,cfop:items[0].cfop,
-        destinatario:text(info.dest?.xNome),cnpj_dest:text(info.dest?.CNPJ),arquivo:file.name};
+        destinatario:text(info.dest?.xNome),cnpj_dest:text(info.dest?.CNPJ),arquivo:file.name,
+        cnpj_emitente:text(issuer.CNPJ),qtd_itens:items.length,avisos:[],transportadora:text(info.transp?.transporta?.xNome),
+        cfop_entrada:items[0].cfop.replace(/^5/,'1').replace(/^6/,'2').replace(/^7/,'3')};
       return transaction(repo,['settings'],data=>{data.settings.xmlImports??={};
         for(const [id,pending]of Object.entries(data.settings.xmlImports))if(Date.parse(context.now)-Date.parse(pending.createdAt)>86400000)delete data.settings.xmlImports[id];
         if(Object.keys(data.settings.xmlImports).length>=100)throw new AppError(409,'XML_LIMIT','Confirme as análises pendentes antes de importar novos arquivos.');

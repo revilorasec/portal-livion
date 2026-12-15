@@ -20,6 +20,7 @@ import {createFiscalActionPDF} from '../../../olv-fiscal/fiscal-actions-pdf.mjs'
 import forge from 'npm:node-forge@1.4.4';
 import * as PDFLib from 'npm:pdf-lib@1.17.1';
 import ExcelJS from 'npm:exceljs@4.4.0';
+import {createWorkbookReader} from '../../../olv-fiscal/xlsx-workbook.mjs';
 const parser=new XMLParser({ignoreAttributes:false,removeNSPrefix:true,parseTagValue:false,parseAttributeValue:false,processEntities:false});
 const parseXML=(xml:string)=>parser.parse(xml);
 const url=Deno.env.get('SUPABASE_URL')!,key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -28,15 +29,7 @@ const contextProvider=async(token:string)=>{
   if(!response.ok)throw new AppError(response.status===401?401:403,'PORTAL_ACCESS','Entre novamente no Portal Livion ou verifique sua permissão no OLV Fiscal.');
   return response.json();
 };
-const readWorkbook=async(bytes:Uint8Array)=>{
-  const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(bytes);
-  const worksheets=[];
-  for(const sheet of workbook.worksheets){
-    if(sheet.rowCount>25000||sheet.columnCount>150)throw new AppError(400,'WORKBOOK_LIMIT','Planilha acima do limite de 25.000 linhas e 150 colunas.');
-    const rows:unknown[][]=[];sheet.eachRow({includeEmpty:true},row=>rows.push(Array.from({length:sheet.columnCount},(_,i)=>{const cell=row.getCell(i+1),value=cell.value;if(typeof value==='number')return value;if(value&&typeof value==='object'&&'result' in value)return value.result;return cell.text;})));
-    worksheets.push({name:sheet.name,rows});
-  }return {worksheets};
-};
+const readWorkbook=createWorkbookReader(ExcelJS);
 const createClient=(options:unknown)=>Deno.createHttpClient(options as Deno.CreateHttpClientOptions);
 const buildXML=(value:unknown)=>new XMLBuilder({ignoreAttributes:false,format:false,suppressEmptyNode:false}).build(value);
 const getNFSeConfig=async(metadataOnly:boolean)=>{const repo=new RhcsRepository(url,key);return (await repo.request('/rest/v1/rpc/olv_rhcs_nfse_transport_get',{method:'POST',body:JSON.stringify({p_metadata_only:metadataOnly})})).json();};

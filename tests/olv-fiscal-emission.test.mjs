@@ -1,7 +1,7 @@
 import test from'node:test';import assert from'node:assert/strict';import{createRequire}from'node:module';
 import{MemoryRepository,admin,context}from'./helpers/olv-rhcs-memory.mjs';import{createFiscalService}from'../olv-fiscal/fiscal-service.mjs';import{AppError}from'../olv-fiscal/domain.mjs';
 import{createFiscalWire,gzipBase64,ungzipBase64}from'../olv-fiscal/fiscal-wire.mjs';import{issuer,payload,cert}from'./olv-fiscal-xml.test.mjs';
-const require=createRequire(import.meta.url),deps='C:/Users/cesar/AppData/Local/Temp/olv-web-deps-AQdMWP/node_modules',{SignedXml}=require(deps+'/xml-crypto'),{XMLParser,XMLBuilder}=require(deps+'/fast-xml-parser');
+const require=createRequire(import.meta.url),deps=(process.env.OLV_TEST_DEPS||'C:/Users/cesar/AppData/Local/Temp/olv-web-deps-AQdMWP')+'/node_modules',{SignedXml}=require(deps+'/xml-crypto'),{XMLParser,XMLBuilder}=require(deps+'/fast-xml-parser');
 const parseXML=xml=>new XMLParser({ignoreAttributes:false,removeNSPrefix:true,parseTagValue:false}).parse(xml),buildXML=x=>new XMLBuilder({ignoreAttributes:false}).build(x);
 class FiscalMemory extends MemoryRepository{
  constructor(){super();this.rows.get('DADOSEMPRESA').data=[issuer];this.rows.get('webDrafts').data=[{...structuredClone(payload),id:2000000001,status:'RASCUNHO',fiscal:{csosn:'400',pisCst:'01',cofinsCst:'01',ipiCst:'53',paymentCode:'90',rtc:{cst:'410',cClassTrib:'410999',reviewed:true,nonOnerousConfirmed:true}}}];this.cert={...cert,metadata:{cnpj:issuer.cnpj,expiresAt:'2099-01-01'}};this.docs=new Map();this.numbers=new Map();}
