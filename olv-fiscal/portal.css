@@ -49,3 +49,31 @@ body:has(#painelMenuFiscal[open]) { overflow:hidden }
 #painelMenuFiscal .usuario-menu-opcoes button { font-size:14px }
 #painelMenuFiscal :focus-visible, #abrirMenuFiscal:focus-visible { outline:2px solid #557797; outline-offset:1px }
 @media print { .app .barra-menu-fiscal, #painelMenuFiscal[open] { display:none } }
+
+.barra-menu-fiscal strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#painelMenuFiscal{z-index:1000}
+#painelMenuFiscal #btnEncerrarSic{font-size:14px;padding:10px 12px}
+#painelMenuFiscal #btnEncerrarSic::after{content:none}
+.menu-compacto .topo{flex-wrap:wrap}
+/* A script/cache failure must not turn the navigation into an unusable icon strip. */
+@media(max-width:1000px){
+  #appPrincipal:not(.menu-compacto){flex-direction:column;min-width:0}
+  #appPrincipal:not(.menu-compacto)>.sidebar{position:static;width:100%;max-height:none;overflow:visible}
+  #appPrincipal:not(.menu-compacto)>.sidebar .txt,#appPrincipal:not(.menu-compacto)>.sidebar .menu-seta{display:inline}
+  #appPrincipal:not(.menu-compacto)>.sidebar .menu-secao-titulo{justify-content:space-between}
+  #appPrincipal:not(.menu-compacto)>.sidebar #btnEncerrarSic{font-size:14px}
+  #appPrincipal:not(.menu-compacto)>.sidebar #btnEncerrarSic::after{content:none}
+  #appPrincipal:not(.menu-compacto)>.conteudo{margin-left:0;min-width:0;width:100%}
+}
+#portalDownloadStatus{position:fixed;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:10000;max-width:min(420px,calc(100vw - 24px));background:#fff;color:#15314b;border:1px solid #cdd7e0;border-radius:8px;padding:10px 12px;box-shadow:0 3px 12px #0002;font-size:13px;overflow-wrap:anywhere;pointer-events:none}
+#painelArquivoFiscal{border:1px solid #ccd9e5;border-radius:14px;padding:20px;width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto;color:#15314b;background:#fff}
+#painelArquivoFiscal:not([open]){display:none}
+#painelArquivoFiscal::backdrop{background:rgb(16 34 55 / .4)}
+.arquivo-fiscal-topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.arquivo-fiscal-topo h2{font-size:20px;margin:0}
+.arquivo-fiscal-nome{font-weight:600;overflow-wrap:anywhere;margin:18px 0 12px}
+.arquivo-fiscal-status{line-height:1.5;margin-bottom:18px}
+.arquivo-fiscal-acoes{display:flex;flex-wrap:wrap;gap:10px}
+#painelArquivoFiscal .btn{min-height:46px;touch-action:manipulation}
+body:has(#painelArquivoFiscal[open]){overflow:hidden}
+@media print{#painelArquivoFiscal,#portalDownloadStatus{display:none!important}}

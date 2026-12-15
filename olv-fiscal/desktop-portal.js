@@ -3028,6 +3028,7 @@ function devExibirRascunhoPronto(){
   const botao=$('#btnTransmitir');if(botao){botao.disabled=false;botao.style.opacity=1;}
 }
 async function devBaixarArquivo(url,nome){
+  if(window.olvFileDelivery)return window.olvFileDelivery.download(url,nome);
   const r=await fetch(url);
   if(!r.ok){await respostaApi(r);return;}
   const objeto=URL.createObjectURL(await r.blob());

@@ -22,6 +22,7 @@
     const link=event.target.closest('a[href]');if(!link)return;
     const url=new URL(link.href,location.href);if(url.origin!==location.origin||!url.pathname.startsWith('/api/'))return;
     event.preventDefault();
+    if(window.olvFileDelivery){try{await window.olvFileDelivery.download(url.href,link.download||undefined);}catch(error){alert(error.message);}return;}
     let status=document.getElementById('portalDownloadStatus');if(!status){status=document.createElement('p');status.id='portalDownloadStatus';status.setAttribute('role','status');status.style.cssText='position:fixed;right:20px;bottom:16px;z-index:10000;max-width:80vw;background:#fff;color:#15314b;border:1px solid #cdd7e0;border-radius:8px;padding:12px;box-shadow:0 3px 12px #0002';document.body.appendChild(status);}status.textContent='Preparando download…';
     try{
       const response=await window.fetch(url.href);if(!response.ok){const data=await response.json();throw Error(data.erro||'Arquivo indisponível.');}
