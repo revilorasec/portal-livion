@@ -45,6 +45,22 @@ test('API XML retorna todos os campos da conferência e somente grava a entrada 
   assert.equal((await repo.data('GNFEENTRADA')).length,1);
   await ext.extendedWrite(repo,'/api/importar-xml/confirmar',req,new TextEncoder().encode(JSON.stringify({token:result.token})),context());
   assert.equal((await repo.data('GNFEENTRADA')).length,2);
+  assert.equal((await repo.data('GNFEENTRADA'))[1].cfop,'1915');
+  assert.equal((await repo.data('PRODUTOSNFEENTRADA')).at(-1).cfop,'1915');
+});
+
+test('confirmação com histórico grande envia só novos registros e preserva revisão, reenvio e duplicidade',async()=>{
+  const {repo,ext,req,result}=await analyzeXML(),history=repo.rows.get('GNFEENTRADA').data;
+  for(let i=2;i<=3000;i++)history.push({id_nfe:i,numnfe:String(i)+'/003',observacao:'histórico preservado '.repeat(80)});
+  let sent;const commit=repo.commit.bind(repo);repo.commit=async(changes,ctx)=>{sent=changes;return commit(changes,ctx);};
+  const ctx=context(),bytes=new TextEncoder().encode(JSON.stringify({token:result.token}));
+  const confirmed=await ext.extendedWrite(repo,'/api/importar-xml/confirmar',req,bytes,ctx);
+  for(const key of ['GNFEENTRADA','PRODUTOSNFEENTRADA','documentIndex']){const change=sent.find(c=>c.key===key);assert.ok(Array.isArray(change.append));assert.equal(Object.hasOwn(change,'data'),false);}
+  assert.ok(JSON.stringify(sent).length<20000);assert.equal((await repo.data('GNFEENTRADA')).length,3001);
+  assert.equal((await repo.data('GNFEENTRADA'))[2999].observacao,'histórico preservado '.repeat(80));
+  assert.deepEqual(await ext.extendedWrite(repo,'/api/importar-xml/confirmar',req,bytes,ctx),confirmed);
+  assert.equal((await repo.data('GNFEENTRADA')).length,3001);
+  await assert.rejects(ext.extendedWrite(repo,'/api/importar-xml/confirmar',req,bytes,context()),/Análise de XML/);
 });
 
 const desktop=await readFile(new URL('../olv-fiscal/desktop-portal.js',import.meta.url),'utf8'),ui=await readFile(new URL('../olv-fiscal/import-ui.js',import.meta.url),'utf8');

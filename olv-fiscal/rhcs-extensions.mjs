@@ -3,6 +3,7 @@ import { catalogView, digits, text } from './rhcs-model.mjs';
 import { certificateMetadata, parseA1 } from './rhcs-certificate.mjs';
 import { transaction } from './rhcs-write.mjs';
 import { createRomaneioExtension } from './rhcs-romaneio.mjs';
+const entryCFOP=value=>text(value).replace(/^5/,'1').replace(/^6/,'2').replace(/^7/,'3');
 export function createExtensions({parseXML,forge,readWorkbook,testSefaz,fiscal,backup}){
   const romaneio=createRomaneioExtension({readWorkbook});
   const extendedRead=async(repo,path,params,ctx)=>{
@@ -82,7 +83,7 @@ export function createExtensions({parseXML,forge,readWorkbook,testSefaz,fiscal,b
         valor:Number(info.total?.ICMSTot?.vNF||0),dest_ok:isRecipient,duplicada:duplicate,itens:items,natureza:info.ide?.natOp,cfop:items[0].cfop,
         destinatario:text(info.dest?.xNome),cnpj_dest:text(info.dest?.CNPJ),arquivo:file.name,
         cnpj_emitente:text(issuer.CNPJ),qtd_itens:items.length,avisos:[],transportadora:text(info.transp?.transporta?.xNome),
-        cfop_entrada:items[0].cfop.replace(/^5/,'1').replace(/^6/,'2').replace(/^7/,'3')};
+        cfop_entrada:entryCFOP(items[0].cfop)};
       return transaction(repo,['settings'],data=>{data.settings.xmlImports??={};
         for(const [id,pending]of Object.entries(data.settings.xmlImports))if(Date.parse(context.now)-Date.parse(pending.createdAt)>86400000)delete data.settings.xmlImports[id];
         if(Object.keys(data.settings.xmlImports).length>=100)throw new AppError(409,'XML_LIMIT','Confirme as análises pendentes antes de importar novos arquivos.');
@@ -100,14 +101,14 @@ export function createExtensions({parseXML,forge,readWorkbook,testSefaz,fiscal,b
         const issuer=info.emit||{},address=issuer.enderEmit||{},number=text(info.ide.nNF)+'/'+text(info.ide.serie).padStart(3,'0');
         const id=Math.max(0,...data.GNFEENTRADA.map(r=>Number(r.id_nfe)||0))+1;
         data.GNFEENTRADA.push({id_nfe:id,numnfe:number,serie:text(info.ide.serie),nomecli:text(issuer.xNome),cnpj:digits(issuer.CNPJ),chave:key,protocolo:'',situacao:'Importada - XML',
-          dtaemi:text(info.ide.dhEmi||info.ide.dEmi),valortot:Number(info.total?.ICMSTot?.vNF||0),naturezaop:info.ide.natOp,cfop:items[0].cfop,
+          dtaemi:text(info.ide.dhEmi||info.ide.dEmi),valortot:Number(info.total?.ICMSTot?.vNF||0),naturezaop:info.ide.natOp,cfop:entryCFOP(items[0].cfop),
           c0:text(issuer.xNome),c1:text(address.xLgr),c2:text(address.nro),c3:text(address.xBairro),c4:text(address.xMun),c5:text(address.UF),c6:text(address.CEP),c7:digits(issuer.CNPJ),c8:text(issuer.IE)});
         let itemId=Math.max(0,...data.PRODUTOSNFEENTRADA.map(r=>Number(r.id_prodnfe)||0));
         for(const i of items)data.PRODUTOSNFEENTRADA.push({id_prodnfe:++itemId,numnfe:number,serie:text(info.ide.serie),p0:i.codigo,p1:i.descricao,p4:i.unidade,
-          p5:i.quantidade,p6:i.vlr_unit,p7:i.vlr_total,ncm:i.ncm,cfop:i.cfop});
+          p5:i.quantidade,p6:i.vlr_unit,p7:i.vlr_total,ncm:i.ncm,cfop:entryCFOP(i.cfop)});
         data.documentIndex.push({path:fileName(key),objectKey,sha256:'',copied:true,bytes:0});delete data.settings.xmlImports[body.token];
         return {ok:true,id,numero:number};
-      },context);
+      },context,{appendKeys:['GNFEENTRADA','PRODUTOSNFEENTRADA','documentIndex']});
     }
     return undefined;
   };

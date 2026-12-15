@@ -8,12 +8,18 @@ const fail=message=>{throw new AppError(400,'VALIDATION',message);};
 const clean=(value,max=200)=>text(value).slice(0,max);
 const uuid=()=>crypto.randomUUID();
 const nextId=(rows,key)=>Math.max(0,...rows.map(row=>Number(row[key])||0))+1;
-export async function transaction(repo,keys,operation,context){
+export async function transaction(repo,keys,operation,context,{appendKeys=[]}={}){
   const replay=await repo.replay?.(context);if(replay!==undefined)return replay;
   const before=await Promise.all(keys.map(key=>repo.get(key,{fresh:true})));
   const data=Object.fromEntries(before.map(row=>[row.key,structuredClone(row.data)]));
   const result=await operation(data);
-  return repo.commit(before.map(row=>({key:row.key,revision:row.revision,...(JSON.stringify(row.data)===JSON.stringify(data[row.key])?{}:{data:data[row.key]})})),{...context,result});
+  return repo.commit(before.map(row=>{
+    const next=data[row.key],previous=JSON.stringify(row.data),change={key:row.key,revision:row.revision};
+    if(previous===JSON.stringify(next))return change;
+    if(appendKeys.includes(row.key)&&Array.isArray(row.data)&&Array.isArray(next)&&next.length>row.data.length&&JSON.stringify(next.slice(0,row.data.length))===previous)
+      return {...change,append:next.slice(row.data.length)};
+    return {...change,data:next};
+  }),{...context,result});
 }
 function validCatalogItem(body){
   if(!text(body.nome))fail('Informe o nome do cadastro.');

@@ -503,6 +503,7 @@ CREATE OR REPLACE FUNCTION public.olv_rhcs_hml_commit(p_changes jsonb, p_actor t
  RETURNS jsonb
  LANGUAGE plpgsql
  SET search_path TO ''
+ SET statement_timeout TO '45s'
 AS $function$
 declare
   item jsonb;
@@ -532,7 +533,15 @@ begin
       raise exception 'REVISION_CONFLICT';
     end if;
     checked := array_append(checked,item->>'key');
-    if item ? 'data' then
+    if item ? 'append' then
+      if item ? 'data' or jsonb_typeof(item->'append') <> 'array' or jsonb_array_length(item->'append') not between 1 and 10000
+        or not exists(select 1 from public.olv_rhcs_hml_collections where key=item->>'key' and jsonb_typeof(data)='array') then
+        raise exception 'INVALID_APPEND';
+      end if;
+      update public.olv_rhcs_hml_collections set data = data || (item->'append'), revision = revision + 1, updated_at = now()
+        where key = item->>'key';
+      changed := array_append(changed,item->>'key');
+    elsif item ? 'data' then
       update public.olv_rhcs_hml_collections set data = item->'data', revision = revision + 1, updated_at = now()
         where key = item->>'key';
       changed := array_append(changed,item->>'key');

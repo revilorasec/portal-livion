@@ -14,7 +14,7 @@ export class MemoryRepository{
   async replay(ctx){const old=this.audit.get(ctx.requestId);if(!old)return undefined;if(old.actor!==ctx.actor||old.fingerprint!==ctx.fingerprint)throw new AppError(409,'REQUEST_CONFLICT','Replay conflict');return structuredClone(old.result);}
   async commit(changes,ctx){const previous=await this.replay(ctx);if(previous!==undefined)return previous;
     for(const change of changes)if(this.rows.get(change.key).revision!==change.revision)throw new AppError(409,'REVISION_CONFLICT','Revision conflict');
-    for(const change of changes)if(Object.hasOwn(change,'data'))this.rows.set(change.key,{key:change.key,data:structuredClone(change.data),revision:change.revision+1});
+    for(const change of changes){if(Object.hasOwn(change,'data'))this.rows.set(change.key,{key:change.key,data:structuredClone(change.data),revision:change.revision+1});else if(Object.hasOwn(change,'append'))this.rows.set(change.key,{key:change.key,data:[...this.rows.get(change.key).data,...structuredClone(change.append)],revision:change.revision+1});}
     this.audit.set(ctx.requestId,structuredClone(ctx));return structuredClone(ctx.result);
   }
   async putFile(key,bytes,type){this.files.set(key,{bytes,type});return new Response('{}');}

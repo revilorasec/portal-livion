@@ -31,7 +31,11 @@
             <table><thead><tr><th>Código</th><th>Descrição</th><th>NCM</th><th>Qtde</th><th>V. unit</th><th>V. total</th></tr></thead><tbody>
             ${data.itens.map(i=>`<tr><td class="mono">${esc(i.codigo)}</td><td>${esc(i.descricao)}</td><td>${esc(i.ncm)}</td><td>${Number(i.quantidade).toLocaleString('pt-BR')}</td><td>${fmtMoeda(i.vlr_unit)}</td><td>${fmtMoeda(i.vlr_total)}</td></tr>`).join('')}
             </tbody></table></div></div><div class="acoes"><button class="btn ${canImport?'':'btn-claro'}" ${canImport?'':'disabled'}>${canImport?'Confirmar lançamento':'Não é possível lançar'}</button></div>`;
-          if(canImport)panel.querySelector('button').addEventListener('click',()=>confirmarImport(data.token,data.numero));
+          if(canImport)panel.querySelector('button').addEventListener('click',async event=>{
+            const button=event.currentTarget;if(button.disabled)return;button.disabled=true;button.textContent='Confirmando lançamento…';
+            try{await confirmarImport(data.token,data.numero);}
+            finally{if(button.isConnected){button.disabled=false;button.textContent='Confirmar lançamento';}}
+          });
         }catch(error){panel.style.borderLeft='4px solid var(--vermelho)';panel.textContent=file.name+' — '+error.message;}
       }
     }finally{running=false;if(input)input.value='';}
