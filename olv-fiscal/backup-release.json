@@ -1,12 +1,12 @@
 {
   "format": "OLV-RHCS-SOURCE",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "createdAt": "2026-12-14",
   "files": [
     {
       "path": "lib/portal-registry.mjs",
       "bytes": 7210,
-      "sha256": "94f5780256b68394ba010f05330c0b2443d58ae69a29f76a3068db7e0a64989a"
+      "sha256": "350f588884a121a4684a26ccb6b34c158e0b2783995975af7040b0950aa4d9d6"
     },
     {
       "path": "manifest-olv-fiscal.webmanifest",
@@ -86,7 +86,7 @@
     {
       "path": "olv-fiscal/domain.mjs",
       "bytes": 9484,
-      "sha256": "4b6e9084e4f8f16646eec8eb2232534ccd512b4c294e5bab6b4f699a8c04bc20"
+      "sha256": "70faeeda7e752e676dd395a4d352f76ac8c1cd7eed021273c35aabe457242f9b"
     },
     {
       "path": "olv-fiscal/fiscal-actions-pdf.mjs",
@@ -105,8 +105,8 @@
     },
     {
       "path": "olv-fiscal/fiscal-draft.mjs",
-      "bytes": 1013,
-      "sha256": "d8dea5d0d6d6fb101461c019456c3e40f18deca30ce5438f7bbb4644b76028ba"
+      "bytes": 1083,
+      "sha256": "e3cf9577370d89fef6a1b480cb6f9736b0f86f9d5a4651e723056fb5ad44f736"
     },
     {
       "path": "olv-fiscal/fiscal-history.mjs",
@@ -180,8 +180,8 @@
     },
     {
       "path": "olv-fiscal/nfe-danfe.mjs",
-      "bytes": 14930,
-      "sha256": "75559f3d9c47e91ed430d7c6bcb0194183106557eccb030d989975b395b14269"
+      "bytes": 16725,
+      "sha256": "e90018248c55fd4536daa073fa95d9618376d248f5f9f22adaf01d1ee4bf5208"
     },
     {
       "path": "olv-fiscal/nfse-node/README.md",
@@ -227,6 +227,11 @@
       "path": "olv-fiscal/portal.css",
       "bytes": 4048,
       "sha256": "40f533a9b0286bc239265fa9ccefe55778f3b5da28b5b2a4232bb8591ac31302"
+    },
+    {
+      "path": "olv-fiscal/rhcs-brand.mjs",
+      "bytes": 18621,
+      "sha256": "b1395dada2abc69aa1bb355b60722463c0c6a369eeb78f7aff4dfedbd8a57972"
     },
     {
       "path": "olv-fiscal/rhcs-certificate.mjs",
@@ -326,7 +331,7 @@
     {
       "path": "supabase/olv-fiscal-hml-catalog.sql",
       "bytes": 1447,
-      "sha256": "8dd5a9a88d3cf2334ce498a3ecb4bf25b402bf3142cd0a89343ad353fbbde550"
+      "sha256": "268e99ba907687c6d3e7a125e6550b111771bc0608d9f2e4133a5fde2e9f5c78"
     },
     {
       "path": "supabase/olv-fiscal-ledger.sql",

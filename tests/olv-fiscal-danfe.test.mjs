@@ -5,6 +5,7 @@ import {draftDANFEModel,createNFeDANFE} from '../olv-fiscal/nfe-danfe.mjs';
 import {createFiscalPDF} from '../olv-fiscal/fiscal-pdf.mjs';
 import {buildNFe} from '../olv-fiscal/fiscal-xml.mjs';
 import {simplesActivity,rtcItem} from '../olv-fiscal/fiscal-rtc.mjs';
+import {RHCS_BRAND} from '../olv-fiscal/rhcs-brand.mjs';
 import {issuer,payload} from './olv-fiscal-xml.test.mjs';
 const require=createRequire(import.meta.url),deps=process.env.OLV_TEST_DEPS+'/node_modules',PDFLib=require(deps+'/pdf-lib'),bwip=require(deps+'/bwip-js'),{XMLParser}=require(deps+'/fast-xml-parser');
 const tax={csosn:'400',pisCst:'08',cofinsCst:'08',paymentCode:'90',rtc:{reviewed:true,nonOnerousConfirmed:true,cst:'410',cClassTrib:'410999'}};
@@ -15,6 +16,19 @@ test('rascunho conserva série real, CFOP de saída, peso e referências sem alt
  const source={...payload,nnf:1945,serie:'001',itens:[{...payload.itens[0],cfop:'1915',numnfe_entrada:'123/001'}],referencias:[],volumes:{peso_b:'116.39999999999999'}},draft=completeReturnDraft(source,[{numnfe:'123/001',cnpj:payload.dest.cnpj,chave:'3'.repeat(44)}]);
  assert.equal(draft.itens[0].cfop,'5916');assert.equal(draft.volumes.peso_b,116.4);assert.deepEqual(draft.referencias,['3'.repeat(44)]);assert.equal(source.itens[0].cfop,'1915');assert.equal(source.referencias.length,0);
  const model=draftDANFEModel(draft,{...issuer,crt:'1 - Simples nacional.',uf:'31'});assert.equal(model.series,'001');assert.equal(model.info.emit.CRT,'1');assert.equal(model.info.emit.enderEmit.UF,'MG');assert.equal(model.taxPending,true);assert.equal(model.info.det[0].imposto.IBSCBS.proposed,true);assert.equal(model.info.total.IBSCBSTot,undefined);
+});
+
+test('peso com vírgula é normalizado sem alterar o rascunho salvo',()=>{
+ const source={...payload,volumes:{peso_b:'116,4',peso_l:'1.234,567'}},draft=completeReturnDraft(source);
+ assert.equal(draft.volumes.peso_b,116.4);assert.equal(draft.volumes.peso_l,1234.567);assert.equal(source.volumes.peso_b,'116,4');
+ assert.match(buildNFe({...options,payload:{...draft,volumes:{...draft.volumes,qvol:6}}}).xml,/<pesoB>116.400<\/pesoB>/);
+});
+
+test('cabeçalho incorpora a marca somente para o emitente RH Comércio',async()=>{
+ const make=cnpj=>draftDANFEModel({...payload,nnf:1945,serie:'001'}, {...issuer,cnpj});
+ const pdf=await PDFLib.PDFDocument.load(await createNFeDANFE(PDFLib)(make(RHCS_BRAND.companyCNPJ))),other=await PDFLib.PDFDocument.load(await createNFeDANFE(PDFLib)(make(issuer.cnpj)));
+ const images=p=>p.getPages()[0].node.Resources().lookupMaybe(PDFLib.PDFName.of('XObject'),PDFLib.PDFDict)?.keys().length||0;
+ assert.equal(pdf.getPageCount(),1);assert.equal(images(pdf),1);assert.equal(images(other),0);
 });
 
 test('conferência aprovada diferencia classificação de imposto calculado e não inventa IS',async()=>{
