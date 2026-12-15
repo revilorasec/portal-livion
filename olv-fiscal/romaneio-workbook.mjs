@@ -17,5 +17,5 @@ export function workbookRomaneio(workbook,mapRows,mapping={}){
  const peso=label('PESO TOTAL')||boxes.reduce((s,b)=>s+b.peso,0),volumes=label('VOLUMES')||boxes.length,total=label('TOTAL PECAS'),pieces=mapped.items.reduce((s,i)=>s+i.quantidade,0),avisos=[];
  if(peso<=0)fail('Peso total vazio ou inválido na aba de pesagem.');if(volumes<=0)fail('Quantidade de volumes vazia ou inválida na aba de pesagem.');if(total>0&&total!==pieces)avisos.push('A pesagem informa '+total+' peças, mas o romaneio possui '+pieces+'.');
  for(const item of mapped.items){const info=notes[item.nf];if(!info)fail('A NF de origem '+item.nf+' aparece no romaneio, mas não possui status TOTAL, PARCIAL ou PARCIAL E FINAL na pesagem.');if(!info.ano&&!avisos.includes('A NF '+item.nf+' não possui ano informado na pesagem.'))avisos.push('A NF '+item.nf+' não possui ano informado na pesagem.');}
- return {...mapped,metadata:{peso,volumes,notas:notes,caixas:boxes,avisos}};
+ return {...mapped,metadata:{peso:Number(peso.toFixed(3)),volumes,notas:notes,caixas:boxes,avisos}};
 }

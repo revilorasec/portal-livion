@@ -1,6 +1,7 @@
 import { AppError, APP_KEY, VERSION, allowed, requireAccess } from './domain.mjs';
 import { readWindows, documentInfo } from './rhcs-read.mjs';
 import { writeWindows } from './rhcs-write.mjs';
+import {completeReturnDraft} from './fiscal-draft.mjs';
 const ORIGINS=new Set(['https://portal.livionsolutions.com.br','https://revilorasec.github.io']);
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 export function createWindowsHandler({contextProvider,repositoryFactory,pdfGenerator,extendedRead,extendedWrite,parseXML,now=()=>new Date().toISOString()}){
@@ -33,7 +34,8 @@ export function createWindowsHandler({contextProvider,repositoryFactory,pdfGener
         if(preview){const draft=(await repo.data('webDrafts')).find(d=>d.token===preview[2]);if(!draft)throw new AppError(404,'DRAFT','Rascunho não encontrado.');
           if(preview[1]==='xml')return new Response(draftXML(draft),{headers:{...headers,'Content-Type':'application/xml','Content-Disposition':'attachment; filename="RASCUNHO_SEM_VALOR_FISCAL.xml"'}});
           if(!pdfGenerator)throw new AppError(503,'PDF','Gerador de PDF indisponível.');
-          return new Response(await pdfGenerator(draft),{headers:{...headers,'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="RASCUNHO_SEM_VALOR_FISCAL.pdf"'}});
+          const [issuer,origins]=await Promise.all([repo.data('DADOSEMPRESA'),draft.type==='VENDA'?[]:repo.data('GNFEENTRADA')]);
+          return new Response(await pdfGenerator(completeReturnDraft(draft,origins),issuer[0]),{headers:{...headers,'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="RASCUNHO_NFE_'+draft.nnf+'_'+String(draft.serie||'001').padStart(3,'0')+'.pdf"'}});
         }
         const extra=extendedRead?await extendedRead(repo,path,params,ctx):undefined;
         if(extra instanceof Response)return new Response(extra.body,{status:extra.status,headers:{...headers,...Object.fromEntries(extra.headers),'X-Content-Type-Options':'nosniff'}});

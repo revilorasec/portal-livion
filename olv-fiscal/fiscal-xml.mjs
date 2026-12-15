@@ -1,6 +1,6 @@
 import {AppError} from './domain.mjs';
 import {digits,text,validCNPJ} from './rhcs-model.mjs';
-import {rtcItem,rtcTotals} from './fiscal-rtc.mjs';
+import {rtcItem,rtcTotals,simplesActivity} from './fiscal-rtc.mjs';
 export const NFE_NS='http://www.portalfiscal.inf.br/nfe';
 export const NFSE_NS='http://www.sped.fazenda.gov.br/nfse';
 export const HOMOLOGATION_NAME='NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL';
@@ -53,7 +53,7 @@ export function buildNFe({payload,issuer,number,series,environment,cnf,issuedAt,
       const group=['01','02'].includes(cst)?name+'Aliq':name+'Outr';return '<'+name+'><'+group+'>'+tag('CST',cst)+tag('vBC',money)+tag('p'+(name==='PIS'?'PIS':'COFINS'),decimal(rate||0,4))+tag('v'+name,v)+'</'+group+'></'+name+'>';};
     const prod=tag('cProd',field(i.codigo||String(index+1),'Código do produto',1,60))+tag('cEAN','SEM GTIN')+tag('xProd',field(i.descricao,'Descrição do produto',2,120))+
       tag('NCM',pattern(i.ncm,/^\d{8}$/,'NCM'))+(i.cest?tag('CEST',pattern(i.cest,/^\d{7}$/,'CEST')):'')+tag('CFOP',cfop)+tag('uCom',field(i.unidade||'UN','Unidade',1,6))+
-      tag('qCom',quantity)+tag('vUnCom',unit)+tag('vProd',money)+tag('cEANTrib','SEM GTIN')+tag('uTrib',i.unidade||'UN')+tag('qTrib',quantity)+tag('vUnTrib',unit)+tag('indTot','1');
+      tag('qCom',quantity)+tag('vUnCom',unit)+tag('vProd',money)+tag('cEANTrib','SEM GTIN')+tag('uTrib',i.unidade||'UN')+tag('qTrib',quantity)+tag('vUnTrib',unit)+tag('indTot','1')+optional('cAtivSN',simplesActivity(profile,index,{issuedAt,crt:e.crt}));
     const icms=csosn==='500'?'<ICMSSN500>'+tag('orig',origin)+tag('CSOSN',csosn)+'</ICMSSN500>':'<ICMSSN102>'+tag('orig',origin)+tag('CSOSN',csosn)+'</ICMSSN102>';
     const ipi=profile.ipiCst?'<IPI>'+tag('cEnq',profile.ipiEnq||'999')+'<IPINT>'+tag('CST',pattern(profile.ipiCst,/^(01|02|03|04|05|51|52|53|54|55)$/,'CST do IPI'))+'</IPINT></IPI>':'';
     const reform=rtcItem(profile,payload,i,index,cents,{issuedAt,crt:e.crt});rtc.push(reform);
@@ -61,14 +61,16 @@ export function buildNFe({payload,issuer,number,series,environment,cnf,issuedAt,
   }).join('');
   const money=value=>(value/100n)+'.'+(value%100n).toString().padStart(2,'0'),key=accessKey({cnpj:e.cnpj,serie:series,number,cnf,issuedAt,state:'31'}),references=payload.referencias||[];
   if(references.some(k=>!/^\d{44}$/.test(k)))fail('Chave de referência inválida.');
+  if(['5916','6916'].includes(cfop)&&!references.length)fail('O retorno para conserto precisa da chave da NF-e de remessa referenciada. Confira a nota de origem.');
   const ide=tag('cUF','31')+tag('cNF',String(cnf).padStart(8,'0'))+tag('natOp',field(payload.natureza,'Natureza',2,60))+tag('mod','55')+tag('serie',Number(series))+tag('nNF',number)+tag('dhEmi',issuedAt)+
     tag('tpNF','1')+tag('idDest',e.uf===uf?'1':'2')+tag('cMunFG',e.municipality)+tag('tpImp','1')+tag('tpEmis','1')+tag('cDV',key.at(-1))+tag('tpAmb',env)+
     tag('finNFe',payload.finalidade||profile.finalidade||'1')+tag('indFinal',profile.indFinal??'1')+tag('indPres',profile.indPres??'1')+tag('procEmi','0')+tag('verProc','OLV-RHCS-0.3')+references.map(k=>'<NFref>'+tag('refNFe',k)+'</NFref>').join('');
-  const emit=tag('CNPJ',e.cnpj)+tag('xNome',e.name)+optional('xFant',e.fantasy)+'<enderEmit>'+nfeAddress({endereco:e.address,numero:e.number,bairro:e.district,codmun:e.municipality,cidade:e.city,uf:e.uf,cep:e.zip,fone:e.phone})+'</enderEmit>'+tag('IE',e.ie)+tag('CRT',e.crt);
+  const emit=tag('CNPJ',e.cnpj)+tag('xNome',e.name)+optional('xFant',e.fantasy)+'<enderEmit>'+nfeAddress({endereco:e.address,numero:e.number,bairro:e.district,codmun:e.municipality,cidade:e.city,uf:e.uf,cep:e.zip,fone:e.phone})+'</enderEmit>'+tag('IE',e.ie)+tag('CRT',e.crt)+(profile.rtc?.regularConfirmed===true&&issuedAt.slice(0,4)>='2027'&&rtc.some(i=>i.cst==='000')?tag('tpRegimeIBSCBS','1'):'');
   const ie=digits(d.ie),dest=tag(isCNPJ?'CNPJ':'CPF',document)+tag('xNome',env==='2'?HOMOLOGATION_NAME:field(d.nome,'Destinatário',2,60))+'<enderDest>'+nfeAddress(d)+'</enderDest>'+tag('indIEDest',ie?'1':'9')+optional('IE',ie)+optional('email',d.email);
   const totals=['vBC','vICMS','vICMSDeson','vFCP','vBCST','vST','vFCPST','vFCPSTRet'].map(n=>tag(n,'0.00')).join('')+tag('vProd',money(total))+['vFrete','vSeg','vDesc','vII','vIPI','vIPIDevol'].map(n=>tag(n,'0.00')).join('')+tag('vPIS',money(totalPis))+tag('vCOFINS',money(totalCofins))+tag('vOutro','0.00')+tag('vNF',money(total));
   const tr=payload.transp||{},freight=pattern(tr.modfrete||'9',/^[0-49]$/,'Modalidade do frete'),carrier=digits(tr.cnpj),v=payload.volumes||{};
-  const volumes=Number(v.qvol)>0?'<vol>'+tag('qVol',pattern(String(v.qvol),/^\d{1,15}$/,'Quantidade de volumes'))+optional('esp',v.especie)+optional('marca',v.marca)+(v.peso_l?tag('pesoL',decimal(v.peso_l,3)):'')+(v.peso_b?tag('pesoB',decimal(v.peso_b,3)):'')+'</vol>':'';
+  const weight=value=>{const n=Number(String(value).replace(',','.'));if(!Number.isFinite(n)||n<0)fail('Peso inválido.');return decimal(n.toFixed(3),3);};
+  const volumes=Number(v.qvol)>0?'<vol>'+tag('qVol',pattern(String(v.qvol),/^\d{1,15}$/,'Quantidade de volumes'))+optional('esp',v.especie)+optional('marca',v.marca)+(v.peso_l?tag('pesoL',weight(v.peso_l)):'')+(v.peso_b?tag('pesoB',weight(v.peso_b)):'')+'</vol>':'';
   const transp=tag('modFrete',freight)+(carrier?'<transporta>'+tag(carrier.length===14?'CNPJ':'CPF',carrier)+optional('xNome',tr.nome)+optional('IE',digits(tr.ie))+optional('xEnder',tr.endereco)+optional('xMun',tr.cidade)+optional('UF',tr.uf)+'</transporta>':'')+volumes;
   const noPayment=payload.type!=='VENDA'||profile.paymentCode==='90',payment='<pag><detPag>'+tag('tPag',noPayment?'90':profile.paymentCode||'01')+tag('vPag',noPayment?'0.00':money(total))+'</detPag></pag>';
   const xml='<?xml version="1.0" encoding="UTF-8"?><NFe xmlns="'+NFE_NS+'"><infNFe versao="4.00" Id="NFe'+key+'"><ide>'+ide+'</ide><emit>'+emit+'</emit><dest>'+dest+'</dest>'+products+'<total><ICMSTot>'+totals+'</ICMSTot>'+rtcTotals(rtc)+'</total><transp>'+transp+'</transp>'+payment+(payload.infcpl?'<infAdic>'+tag('infCpl',text(payload.infcpl).slice(0,5000))+'</infAdic>':'')+'</infNFe></NFe>';

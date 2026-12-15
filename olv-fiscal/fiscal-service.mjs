@@ -1,4 +1,5 @@
 import { nextNFe } from './fiscal-numbering.mjs';
+import {completeReturnDraft} from './fiscal-draft.mjs';
 import {AppError,allowed,requireAccess}from'./domain.mjs';import{digits,text}from'./rhcs-model.mjs';
 import{certificateMetadata,certificateValue}from'./rhcs-certificate.mjs';import{transaction,validateReturn}from'./rhcs-write.mjs';
 import{buildNFe,buildDPS,signFiscalXML,companyFiscal}from'./fiscal-xml.mjs';
@@ -16,7 +17,7 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
   const kind=body.kind;if(!['NFE','NFSE'].includes(kind))fail('Escolha NF-e ou NFS-e.');
   const rows=await repo.data(kind==='NFE'?'webDrafts':'serviceDrafts'),source=rows.find(d=>String(d.id)===String(body.source_id)&&d.status!=='EXCLUIDO');
   if(!source)fail('Salve o rascunho antes de emitir.');
-  const payload=structuredClone(source);delete payload.updatedAt;delete payload.actor;delete payload.token;delete payload.createdAt;delete payload.expiresAt;
+  const payload=kind==='NFE'&&source.type!=='VENDA'?completeReturnDraft(source,await repo.data('GNFEENTRADA')):structuredClone(source);delete payload.updatedAt;delete payload.actor;delete payload.token;delete payload.createdAt;delete payload.expiresAt;
   if(kind==='NFE')payload.fiscal=body.fiscal||source.fiscal||{csosn:'400',pisCst:source.cfop?.startsWith('5')?'01':'99',cofinsCst:source.cfop?.startsWith('5')?'01':'99',pisRate:0,cofinsRate:0,ipiCst:'53'};
   if(kind==='NFE'&&source.type==='VENDA'&&!body.fiscal&&!source.fiscal)fail('Revise a tributação da venda antes de emitir.');
   return {kind,payload};
@@ -37,7 +38,7 @@ export function createFiscalService({SignedXml,wire,pdfGenerator,migrateDocument
   if(environment===1&&kind==='NFE'){const numbering=await nextNFe(repo);if(start<numbering.proxima_nfe)start=numbering.proxima_nfe;}
   const cert=await credential(repo,issuer),now=new Date().toISOString();
   build(kind,{issuer,payload,number:1,series,environment,cnf:12345678,issuedAt:issuerDate(now)});
-  const packet={issuer,payload,...(kind==='NFSE'?{xmlVersion:environment===2?'1.02':'1.01'}:{xmlVersion:'RTC-2026-12-08-2'})};
+  const packet={issuer,payload,...(kind==='NFSE'?{xmlVersion:environment===2?'1.02':'1.01'}:{xmlVersion:'RTC-2026-12-14-3'})};
   let doc=await repo.fiscalReserve({p_kind:kind,p_environment:environment,p_series:series,p_source_id:String(body.source_id),p_payload:packet,p_payload_hash:await sha(JSON.stringify(packet)),p_actor:context.actor,p_start:start});
   if(doc.status==='PREPARADO'){
    const built=build(kind,{issuer:doc.payload.issuer,payload:doc.payload.payload,number:doc.number,series:doc.series,environment:doc.environment,cnf:doc.cnf,issuedAt:issuerDate(doc.issued_at)});

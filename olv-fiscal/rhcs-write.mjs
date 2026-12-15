@@ -6,6 +6,7 @@ import { returnBalance } from './rhcs-read.mjs';
 import { itemCents } from './fiscal-xml.mjs';
 const fail=message=>{throw new AppError(400,'VALIDATION',message);};
 const clean=(value,max=200)=>text(value).slice(0,max);
+const plannedDate=value=>{const d=text(value);if(d&&!/^\d{4}-\d{2}-\d{2}$/.test(d))fail('Data prevista inválida.');if(d&&(!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d))fail('Data prevista inválida.');return d;};
 const uuid=()=>crypto.randomUUID();
 const nextId=(rows,key)=>Math.max(0,...rows.map(row=>Number(row[key])||0))+1;
 export async function transaction(repo,keys,operation,context,{appendKeys=[]}={}){
@@ -36,12 +37,12 @@ export function normalizeDraft(input){
     if(!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(price)||price<0)fail('Quantidade e valor unitário inválidos.');
     if(!text(item.descricao))fail('Informe a descrição de todos os itens.');
     return {...item,id:item.id||index+1,id_origem:item.id_origem??(input.type==='VENDA'?null:item.id??null),codigo:clean(item.codigo,60),descricao:clean(item.descricao,250),ncm:clean(item.ncm,8),
-      cfop:clean(item.cfop||input.cfop,4),unidade:clean(item.unidade||'UN',6),quantidade:quantity,vlr_unit:price,vlr_total:Number(itemCents({quantidade:quantity,vlr_unit:price}))/100};
+      cfop:clean(input.type==='VENDA'?item.cfop||input.cfop:input.cfop,4),unidade:clean(item.unidade||'UN',6),quantidade:quantity,vlr_unit:price,vlr_total:Number(itemCents({quantidade:quantity,vlr_unit:price}))/100};
   });
   const references=Array.isArray(input.referencias)?input.referencias:text(input.referencias).split(/[\s,;]+/).filter(Boolean);
   if(references.some(key=>!/^\d{44}$/.test(key)))fail('As chaves das notas referenciadas devem ter 44 dígitos.');
   return {type:input.type==='VENDA'?'VENDA':'DEVOLUCAO',dest:Object.fromEntries(Object.entries(input.dest).map(([k,v])=>[k,clean(v)])),itens:items,natureza:clean(input.natureza),cfop:clean(input.cfop,4),
-    transp:input.transp||{},volumes:input.volumes||{},infcpl:clean(input.infcpl||input.obs,5000),referencias:[...new Set(references)],...(input.fiscal?{fiscal:structuredClone(input.fiscal)}:{})};
+    transp:input.transp||{},volumes:input.volumes||{},infcpl:clean(input.infcpl||input.obs,5000),referencias:[...new Set(references)],data_emissao:plannedDate(input.data_emissao),data_saida:plannedDate(input.data_saida),...(input.fiscal?{fiscal:structuredClone(input.fiscal)}:{})};
 }
 export async function writeWindows(repo,path,method,body,context){
   if(['/api/cadastros/sugestoes/confirmar','/api/cadastros/sugestoes/ignorar'].includes(path)){
@@ -235,6 +236,7 @@ export async function validateReturn(data,draft,excludeId){
     if(!product||!note||digits(note.c7||note.cnpj)!==digits(draft.dest.cnpj))fail('A origem dos itens não corresponde ao destinatário.');
     const balance=(await returnBalance(view,note)).itens.find(i=>Number(i.id)===id);
     if(!balance||quantity>balance.disponivel+0.0000001)fail('Quantidade superior ao saldo disponível. Recarregue a nota de origem.');
+    if(/^\d{44}$/.test(text(note.chave)))draft.referencias=[...new Set([...(draft.referencias||[]),text(note.chave)])];
   }
 }
 

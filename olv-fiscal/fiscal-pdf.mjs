@@ -1,6 +1,14 @@
 import {findXML}from'./fiscal-wire.mjs';
+import {createNFeDANFE} from './nfe-danfe.mjs';
+import {AppError} from './domain.mjs';
 export function createFiscalPDF({PDFDocument,StandardFonts,rgb},bwip,parseXML){
+ const danfe=createNFeDANFE({PDFDocument,StandardFonts,rgb},bwip);
  return async doc=>{
+  if(doc.kind==='NFE'){
+   const response=parseXML(doc.response_xml||'<root/>'),info=findXML(response,'infNFe')||findXML(parseXML(doc.signed_xml||'<root/>'),'infNFe');
+   if(!info)throw new AppError(409,'PDF_XML','O XML completo da NF-e não está disponível para gerar o DANFE.');
+   return danfe({info,draft:!['AUTORIZADO','CANCELADO'].includes(doc.status),status:doc.status,environment:doc.environment,number:doc.number,series:doc.series,key:doc.authorized_key||doc.access_key||String(info['@_Id']||'').replace(/^NFe/,''),protocol:doc.protocol,references:(info.ide?.NFref?Array.isArray(info.ide.NFref)?info.ide.NFref:[info.ide.NFref]:[]).map(r=>r.refNFe).filter(Boolean)});
+  }
   const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold),black=rgb(.08,.08,.08),gray=rgb(.45,.45,.45);
   const isNFe=doc.kind==='NFE',authorized=['AUTORIZADO','CANCELADO'].includes(doc.status),hml=Number(doc.environment)===2,key=doc.authorized_key||doc.access_key||'';
   const clean=value=>String(value??'').normalize('NFC').replace(/[–—]/g,'-').replace(/[^\x20-\x7e\u00a0-\u00ff]/g,' ');

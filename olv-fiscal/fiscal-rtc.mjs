@@ -9,6 +9,15 @@ export const RTC_CLASSES=Object.freeze({
 const fail=message=>{throw new AppError(400,'RTC_VALIDATION',message);};
 const tag=(name,value)=>'<'+name+'>'+value+'</'+name+'>';
 const money=n=>(n/100n)+'.'+(n%100n).toString().padStart(2,'0');
+export function simplesActivity(profile,index,{issuedAt,crt='1'}={}){
+ if(!['1','2'].includes(crt)||String(issuedAt||'').slice(0,10)<'2026-12-14')return '';
+ const rtc=profile?.rtc||{},entry=rtc.items?.[index]||rtc;
+ const code=entry.cAtivSN||(entry.cClassTrib==='410999'&&rtc.nonOnerousConfirmed===true?'90':'');
+ if(!['01','02','03','04','90'].includes(code))fail('Confira o código de atividade do Simples Nacional (cAtivSN) de cada item, conforme a NT 2026.005.');
+ if(entry.cClassTrib==='410999'&&code!=='90')fail('A operação não tributável 410999 deve usar atividade 90 do Simples Nacional.');
+ if(entry.cClassTrib==='000001'&&code==='90')fail('Tributação integral não corresponde à atividade 90 (operação não tributável).');
+ return code;
+}
 function rate(value,label){const s=String(value??'').replace(',','.');if(!/^\d{1,3}(?:\.\d{1,4})?$/.test(s)||Number(s)>100)fail('Informe a alíquota '+label+' entre 0 e 100%, com até quatro casas decimais.');const [w,f='']=s.split('.');return {xml:w+'.'+f.padEnd(4,'0'),scaled:BigInt(w)*10000n+BigInt(f.padEnd(4,'0'))};}
 export function rtcItem(profile,payload,item,index,cents,{issuedAt,crt='1'}={}){
  const rtc=profile?.rtc,entry=rtc?.items?.[index]||rtc;
@@ -22,6 +31,7 @@ export function rtcItem(profile,payload,item,index,cents,{issuedAt,crt='1'}={}){
   return {...zero,xml:'<IBSCBS>'+head+'</IBSCBS>',cst:entry.cst,cClassTrib:entry.cClassTrib};
  }
  if(crt==='1'&&rtc.regularConfirmed!==true)fail('A tributação integral exige confirmação da apuração regular de IBS/CBS da RH Comércio. A opção de 2027 não foi presumida pelo sistema.');
+ if(crt==='1'&&issuedAt?.startsWith('2026-'))fail('As alíquotas de teste de IBS/CBS de 2026 não se aplicam ao Simples Nacional (LC 214/2025, art. 348, III, c). Revise o enquadramento da operação.');
  // Do not silently select a future regime or carry a 2026 test rate into 2027.
  if(!/^\d{4}$/.test(String(rtc.rateYear||''))||Number(rtc.rateYear)!==Number(issuedAt?.slice(0,4)))fail('Confirme o ano das alíquotas de IBS/CBS para a data desta emissão.');
  const uf=rate(entry.ibsUF,'do IBS estadual'),municipal=rate(entry.ibsMun,'do IBS municipal'),cbs=rate(entry.cbs,'da CBS');
