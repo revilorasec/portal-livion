@@ -77,3 +77,46 @@ body:has(#painelMenuFiscal[open]) { overflow:hidden }
 #painelArquivoFiscal .btn{min-height:46px;touch-action:manipulation}
 body:has(#painelArquivoFiscal[open]){overflow:hidden}
 @media print{#painelArquivoFiscal,#portalDownloadStatus{display:none!important}}
+
+#devEmissionStatus{line-height:1.5;margin-top:16px;color:var(--cinza-600);overflow-wrap:anywhere}
+/* Touch screens also use this layout when Android requests a desktop viewport. */
+@media(max-width:1000px),(pointer:coarse) and (hover:none){
+  .menu-compacto .conteudo{overflow-x:visible;padding:16px;max-width:100%}
+  .menu-compacto .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .menu-compacto .card{min-width:0;overflow-wrap:anywhere}
+  .menu-compacto .card .num{font-size:clamp(20px,3vw,26px)}
+  .menu-compacto .app-footer{flex-wrap:wrap;gap:12px}
+  #devPassos .painel h2{flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+  #devPassos .modal-corpo{padding:16px}
+  #devPassos .info-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+  #devPassos :is(.campo,.info-item,.secao,.cards){min-width:0}
+  #devPassos :is(input,select,textarea){min-width:0!important;max-width:100%;width:100%;font-size:16px}
+  #devPassos #devNumeroEscolhido{width:100%!important}
+  #devPassos .secao>div:has(>#devInfcpl){flex-wrap:wrap}
+  #devPassos #devInfcpl{flex-basis:100%!important}
+  #devPassos .acoes,#modalAcoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:10px}
+  #devPassos .btn,#modalAcoes .btn{min-width:0;min-height:46px;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation}
+  .fiscal-itens,.fiscal-itens tbody,.fiscal-itens tr,.fiscal-itens td{display:block;width:100%;min-width:0;max-width:100%}
+  .fiscal-itens thead{display:none}
+  .fiscal-itens tbody{display:grid;gap:14px}
+  .fiscal-itens tbody tr{border:1px solid #dce3eb;border-radius:8px;padding:12px;background:var(--cinza-50);cursor:default!important}
+  .fiscal-itens td{padding:7px 0;border:0;text-align:left;overflow-wrap:anywhere}
+  .fiscal-itens td::before{content:attr(data-label);display:block;margin-bottom:4px;font:600 12px 'Segoe UI',system-ui,sans-serif;color:var(--cinza-600)}
+  .fiscal-itens :is(input,select,textarea){width:100%;min-width:0!important;max-width:100%;min-height:44px;font-size:16px}
+  .fiscal-itens textarea{resize:vertical;white-space:pre-wrap;field-sizing:content;min-height:90px;max-height:240px}
+  #modalFundo{padding:8px;overscroll-behavior:contain}
+  #modalFundo .modal{min-width:0;max-width:100%}
+  #modalFundo .modal-topo{padding:14px;gap:10px}
+  #modalFundo .modal-corpo{padding:16px;overflow-wrap:anywhere}
+  #modalFundo .portal-form{grid-template-columns:1fr}
+  #modalFundo #rtcFields{min-inline-size:0;padding:12px!important}
+  #modalFundo input[type=checkbox]{flex:none;width:22px;height:22px;accent-color:var(--azul)}
+  #modalFundo:has(#fiscalNfeForm){z-index:60}
+  body:has(#modalFundo.aberto){overflow:hidden}
+}
+@media(max-width:520px){
+  .menu-compacto .conteudo{padding:12px}
+  .menu-compacto .cards,#devPassos .acoes,#modalAcoes{grid-template-columns:1fr}
+  .menu-compacto .info-grid{grid-template-columns:minmax(0,1fr)}
+  .menu-compacto .card .num{font-size:26px}
+}

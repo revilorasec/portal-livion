@@ -1223,25 +1223,25 @@ function devPassoRascunhoItens(){
   dev.volumes=devVolumesDaTela();
   const r = dev.rascunhoDados;
   const item = i => `<tr data-id="${i.id}" style="cursor:default">
-    <td class="mono">${esc(i.codigo)}</td>
-    <td><input class="dev-rasc-desc" value="${esc(i.descricao)}" style="width:100%;min-width:240px"></td>
-    <td>${esc(i.ncm||'')}</td>
-    <td class="dir"><input class="dev-rasc-qtd" type="number" min="0.0001" step="0.0001" value="${numInput(i.quantidade)}" oninput="devRecalculaRascunhoTela()" style="min-width:90px;text-align:right"></td>
-    <td class="dir"><input class="dev-rasc-unit" type="number" min="0" step="0.01" value="${numInput(i.vlr_unit)}" oninput="devRecalculaRascunhoTela()" style="min-width:110px;text-align:right"></td>
-    <td class="dir dev-rasc-total">${fmtMoeda(i.vlr_total)}</td>
+    <td class="mono" data-label="Código">${esc(i.codigo)}</td>
+    <td data-label="Descrição"><textarea class="dev-rasc-desc" rows="2" aria-label="Descrição do item ${esc(i.codigo)}" style="width:100%;min-width:240px">${esc(i.descricao)}</textarea></td>
+    <td data-label="NCM">${esc(i.ncm||'')}</td>
+    <td class="dir" data-label="Quantidade"><input class="dev-rasc-qtd" aria-label="Quantidade do item ${esc(i.codigo)}" type="number" min="0.0001" step="0.0001" value="${numInput(i.quantidade)}" oninput="devRecalculaRascunhoTela()" style="min-width:90px;text-align:right"></td>
+    <td class="dir" data-label="Valor unitário"><input class="dev-rasc-unit" aria-label="Valor unitário do item ${esc(i.codigo)}" type="number" min="0" step="0.01" value="${numInput(i.vlr_unit)}" oninput="devRecalculaRascunhoTela()" style="min-width:110px;text-align:right"></td>
+    <td class="dir dev-rasc-total" data-label="Total">${fmtMoeda(i.vlr_total)}</td>
   </tr>`;
   $('#pagina').innerHTML = `
     <div class="topo"><div><h1>Continuar rascunho ${esc(r.numero)}</h1><p>Revise os itens antes de seguir para natureza, transporte e transmissão</p></div></div>
-    <div id="devPassos"><div class="painel"><h2>Passo 3 de 5 ? Itens do rascunho <span style="font-weight:400;color:var(--cinza-400)">${esc(r.cliente)}</span></h2>
+    <div id="devPassos"><div class="painel"><h2>Passo 3 de 5 — Itens do rascunho <span style="font-weight:400;color:var(--cinza-400)">${esc(r.cliente)}</span></h2>
       <div class="modal-corpo">
         <div class="secao"><h4>Itens (${r.itens.length})</h4>
-          <table id="devRascItens"><thead><tr><th>Código</th><th>Descrição</th><th>NCM</th><th class="dir">Qtde</th><th class="dir">V. unit</th><th class="dir">Total</th></tr></thead>
+          <table id="devRascItens" class="fiscal-itens"><thead><tr><th>Código</th><th>Descrição</th><th>NCM</th><th class="dir">Qtde</th><th class="dir">V. unit</th><th class="dir">Total</th></tr></thead>
           <tbody>${r.itens.map(item).join('')}</tbody></table>
         </div>
         <div class="secao"><h4>Total</h4><div class="num" id="devRascTotal">${fmtMoeda(r.valor_total)}</div></div>
       </div>
       <div class="acoes"><button class="btn btn-claro" onclick="pgRascunhos()"><- Voltar aos rascunhos</button>
-        <button class="btn" onclick="devPassoRascunhoConfig()">Continuar ?</button></div></div></div>`;
+        <button class="btn" onclick="devPassoRascunhoConfig()">Continuar →</button></div></div></div>`;
   devRecalculaRascunhoTela();
 }
 async function devPassoRascunhoConfig(){
@@ -2971,11 +2971,11 @@ async function devPasso4(modo){
         
         <div class="secao"><h4>Destinatário</h4><div>${esc(destConf.nome)} — ${esc(enderecoConf)} — ${esc(destConf.cidade||"")}/${esc(destConf.uf||"")}</div></div>
         <div class="secao"><h4>Itens (${Object.keys(dev.porNota).length} nota(s) de origem)</h4>
-          <table><thead><tr><th>NF origem</th><th>Código</th><th>Descrição</th><th class="dir">Qtde</th><th class="dir">V. unit</th><th class="dir">Total</th></tr></thead>
-          <tbody>${dev.itens.map(i=>`<tr style="cursor:default"><td class="mono">${esc(i.numnfe_entrada)}</td><td class="mono">${esc(i.codigo)}</td><td>${esc(i.descricao)}</td><td class="dir">${i.quantidade.toLocaleString('pt-BR')}</td><td class="dir">${fmtMoeda(i.vlr_unit)}</td><td class="dir">${fmtMoeda(i.quantidade*i.vlr_unit)}</td></tr>`).join('')}</tbody></table></div>
+          <table class="fiscal-itens"><thead><tr><th>NF origem</th><th>Código</th><th>Descrição</th><th class="dir">Qtde</th><th class="dir">V. unit</th><th class="dir">Total</th></tr></thead>
+          <tbody>${dev.itens.map(i=>`<tr style="cursor:default"><td class="mono" data-label="NF origem">${esc(i.numnfe_entrada)}</td><td class="mono" data-label="Código">${esc(i.codigo)}</td><td data-label="Descrição">${esc(i.descricao)}</td><td class="dir" data-label="Quantidade">${i.quantidade.toLocaleString('pt-BR')}</td><td class="dir" data-label="Valor unitário">${fmtMoeda(i.vlr_unit)}</td><td class="dir" data-label="Total">${fmtMoeda(i.quantidade*i.vlr_unit)}</td></tr>`).join('')}</tbody></table></div>
         <details style="margin-top:10px"><summary style="cursor:pointer;color:var(--cinza-400);font-size:12.5px">Ver dados técnicos que serão enviados ao ACBr</summary>
           <pre id="devIniConferencia" class="mono" style="background:var(--cinza-50);padding:12px;border-radius:8px;overflow:auto;max-height:300px;font-size:11.5px">${esc(prep.ini)}</pre></details>
-        <div id="devResultado"></div>
+        <div id="devResultado"></div><p id="devEmissionStatus" role="status" aria-live="polite"></p>
       </div>
       <div class="acoes">
         ${dev.importado?'<button class="btn btn-claro" onclick="devVoltarDadosImportados()">Voltar aos dados</button>':''}
@@ -2986,7 +2986,7 @@ async function devPasso4(modo){
       </div></div>`;
   if(dev.rascunhoConferivel) devExibirRascunhoPronto();
   }catch(e){alert('Não foi possível preparar a nota: '+e.message);}
-  finally{dev.preparando=false;botoes.forEach(([el,desabilitado,texto])=>{if(el.isConnected){el.disabled=desabilitado;el.textContent=texto;}});}
+  finally{dev.preparando=false;botoes.forEach(([el,desabilitado,texto])=>{if(el.isConnected){el.disabled=desabilitado;el.textContent=texto;}});if(window.olvRefreshEmissionAction)await window.olvRefreshEmissionAction();}
 }
 async function devVoltarDadosImportados(){
   await devPassoItensImportados();
@@ -3039,6 +3039,7 @@ function devNumeracaoAlterada(){
   dev.xmlGerado=false;dev.pdfUrl=null;dev.rascunhoConferivel=false;
   const bt=$('#btnTransmitir');if(bt){bt.disabled=true;bt.style.opacity=.5;}
   const gerar=$('#btnGerar');if(gerar){gerar.disabled=false;gerar.textContent='Baixar Rascunho';}
+  if(window.olvRefreshEmissionAction)window.olvRefreshEmissionAction();
 }
 async function devAplicarNumeracao(){
   const campo=$('#devNumeroEscolhido');
@@ -3085,7 +3086,7 @@ async function devGerar(baixar){
   }catch(e){
     devResultadoElemento().innerHTML=`<div class="estado-emissao erro">${esc(e.message)}</div>`;
   }finally{
-    dev.gerando=false;if(bt){bt.disabled=false;bt.textContent='Baixar Rascunho';}
+    dev.gerando=false;if(bt){bt.disabled=false;bt.textContent='Baixar Rascunho';}if(window.olvRefreshEmissionAction)await window.olvRefreshEmissionAction();
   }
 }
 async function alterarRascunhoAtual(){

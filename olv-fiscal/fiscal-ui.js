@@ -29,7 +29,31 @@
   };
  }
  window.olvEmitirNFe=id=>openNFe(id).catch(error=>alert(error.message));
- devTransmitir=async function(){if(!dev.rascunho_id){alert('Salve o rascunho antes de transmitir.');return;}await window.olvEmitirNFe(dev.rascunho_id);};
+ // The wizard opens the fiscal review. Downloading a PDF is optional; only the
+ // reviewed form below can request a signature and transmission.
+ window.olvRefreshEmissionAction=async function(){
+  const button=$f('btnTransmitir'),status=$f('devEmissionStatus');if(!button)return;
+  button.disabled=true;button.style.opacity='';
+  if(status)status.textContent='Verificando permissão de emissão…';
+  try{const cfg=await config();if(!button.isConnected)return;
+   button.disabled=!cfg.canEmit||!!(dev.preparando||dev.gerando||dev.abrindoConferencia||!dev.token);
+   if(status)status.textContent=!cfg.canEmit?'Seu usuário não tem permissão de emissão fiscal.':dev.abrindoConferencia?'Abrindo conferência fiscal…':'Emitir nota fiscal abre a conferência de tributação e IBS/CBS. A transmissão exige sua confirmação na próxima tela.';
+  }catch(error){if(!button.isConnected)return;button.disabled=false;if(status)status.textContent='Não foi possível verificar a permissão. Toque em Emitir nota fiscal para tentar novamente: '+error.message;}
+ };
+ devTransmitir=async function(){
+  if(dev.preparando||dev.gerando||dev.abrindoConferencia)return;
+  dev.abrindoConferencia=true;window.olvRefreshEmissionAction();let failure='';
+  try{
+   const cfg=await config(true);if(!cfg.canEmit)throw Error('Seu usuário não tem permissão de emissão fiscal.');
+   if(!dev.token)throw Error('Prepare e confira os dados da nota antes de continuar.');
+   await devAplicarNumeracao();
+   const saved=await apiPost('/api/devolucao/salvar-rascunho',{token:dev.token});
+   if(!saved?.rascunho_id)throw Error('O servidor não confirmou o rascunho para conferência.');
+   dev.rascunho_id=saved.rascunho_id;
+   await openNFe(dev.rascunho_id);
+  }catch(error){failure=error.message;}
+  finally{dev.abrindoConferencia=false;await window.olvRefreshEmissionAction();if(failure){const status=$f('devEmissionStatus');if(status)status.textContent=failure;else alert(failure);}}
+ };
  const originalDrafts=carregarRascunhos;carregarRascunhos=async function(){await originalDrafts();const cfg=await config();if(!cfg.canEmit)return;document.querySelectorAll('#tabelaRascunhos tbody tr').forEach(row=>{const id=row.getAttribute('onclick')?.match(/saida',([0-9]+)/)?.[1];if(!id)return;const button=document.createElement('button');button.className='btn btn-claro';button.textContent='Emitir NF-e';button.onclick=event=>{event.stopPropagation();window.olvEmitirNFe(Number(id));};row.lastElementChild.appendChild(button);});};
  paginas['fiscal-emissao']=async function(){
   const page=$f('pagina');page.innerHTML='<div class="painel"><div class="vazio">Carregando emissão fiscal…</div></div>';
