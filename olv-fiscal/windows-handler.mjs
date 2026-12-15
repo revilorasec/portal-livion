@@ -31,7 +31,7 @@ export function createWindowsHandler({contextProvider,repositoryFactory,pdfGener
             'Content-Disposition':`attachment; filename="NFE_${download[2]}.${download[1]}"`,'X-Content-Type-Options':'nosniff'}});
         }
         const preview=path.match(/^\/api\/devolucao\/(rascunho-pdf|xml)\/([0-9a-f-]{36})$/);
-        if(preview){const draft=(await repo.data('webDrafts')).find(d=>d.token===preview[2]);if(!draft)throw new AppError(404,'DRAFT','Rascunho não encontrado.');
+        if(preview){const draft=(await repo.data('webDrafts')).find(d=>d.token===preview[2]&&d.status!=='EXCLUIDO');if(!draft)throw new AppError(404,'DRAFT','Rascunho não encontrado.');
           if(preview[1]==='xml')return new Response(draftXML(draft),{headers:{...headers,'Content-Type':'application/xml','Content-Disposition':'attachment; filename="RASCUNHO_SEM_VALOR_FISCAL.xml"'}});
           if(!pdfGenerator)throw new AppError(503,'PDF','Gerador de PDF indisponível.');
           const [issuer,origins]=await Promise.all([repo.data('DADOSEMPRESA'),draft.type==='VENDA'?[]:repo.data('GNFEENTRADA')]);

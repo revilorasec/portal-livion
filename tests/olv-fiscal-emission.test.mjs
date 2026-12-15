@@ -27,3 +27,35 @@ test('devolução de produção reconfere saldo antes de reservar numeração',a
 test('NFS-e sem transporte publicado falha antes de consumir número ou carregar A1',async()=>{const repo=new FiscalMemory(),service=createFiscalService({SignedXml,wire:{},nfseTransportReady:async()=>false});repo.rows.get('serviceDrafts').data=[{id:'service-test',valor:1,status:'RASCUNHO'}];await assert.rejects(service.emit(repo,{kind:'NFSE',source_id:'service-test',environment:2},context()),error=>error.code==='NFSE_TRANSPORT_REQUIRED');assert.equal(repo.docs.size,0);});
 
 test('produção continua a mesma série 001 do Windows a partir de 1944',async()=>{const repo=new FiscalMemory(),service=createFiscalService({SignedXml,productionReady:true,wire:{sendNFe:async()=>({status:'AUTORIZADO',protocol:'123456789012345'})}});repo.rows.get('webDrafts').data[0].type='VENDA';Object.assign(repo.rows.get('DADOSEMPRESA').data[0],{serienfe:'001',numnf:'1943'});await service.emit(repo,body,context());repo.rows.get('settings').data.fiscal={productionEnabled:true,reviewed:true,NFE:{series:1,start:1944}};const prod=await service.emit(repo,{...body,environment:1},context());assert.equal(prod.series,1);assert.equal(prod.number,1944);});
+
+test('retomar uma NF-e assinada após salvar os pesos usa a mesma reserva e só envia uma vez',async()=>{
+ const repo=new FiscalMemory(), {writeWindows}=await import('../olv-fiscal/rhcs-write.mjs');
+ const [draft]=await repo.data('webDrafts');
+ Object.assign(draft.itens[0],{id:1,id_origem:1,numnfe_entrada:'123/001'});
+ draft.volumes={qvol:'6',peso_b:'116.4',peso_l:'',especie:'CAIXA'};
+ const save=()=>writeWindows(repo,'/api/rascunho/'+draft.id,'POST',{fiscal:draft.fiscal},context());
+ await save();
+ const [legacy]=await repo.data('webDrafts');
+ legacy.volumes.peso_b='116.4';
+ repo.fiscalProof=async()=>({id:'test-proof'});
+ repo.rows.get('settings').data.fiscal={productionEnabled:true,reviewed:true,NFE:{series:1,start:1945}};
+ const update=repo.fiscalUpdate.bind(repo);
+ repo.fiscalUpdate=async(doc,patch)=>{
+   if(patch.status==='ENVIANDO'){
+     const [stored]=await repo.data('webDrafts');
+     for(const key of ['itens','dest','cfop','natureza','type','infcpl','referencias','volumes','transp'])
+       if(JSON.stringify(stored[key])!==JSON.stringify(doc.payload.payload[key]))throw new AppError(409,'FISCAL_SOURCE_CHANGED',key);
+   }
+   return update(doc,patch);
+ };
+ let sends=0;
+ const service=createFiscalService({SignedXml,productionReady:true,wire:{sendNFe:async()=>{sends++;return{status:'AUTORIZADO',protocol:'123456789012345'};}}});
+ const emit=()=>service.emit(repo,{...body,environment:1},context());
+ await assert.rejects(emit(),error=>error.code==='FISCAL_SOURCE_CHANGED'&&error.message==='volumes');
+ const [signed]=await repo.fiscalList();
+ assert.equal(signed.status,'ASSINADO');assert.equal(sends,0);
+ await save();
+ const result=await emit();
+ assert.equal(result.status,'AUTORIZADO');assert.equal(result.number,1945);assert.equal(result.id,signed.id);
+ assert.equal(result.access_key,signed.access_key);assert.equal(repo.docs.size,1);assert.equal(sends,1);
+});

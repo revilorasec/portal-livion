@@ -102,3 +102,38 @@ revoke all on function public.olv_rhcs_fiscal_send_guard() from public,anon,auth
 grant execute on function public.olv_rhcs_fiscal_send_guard() to service_role;
 drop trigger if exists olv_rhcs_fiscal_send_guard on public.olv_rhcs_fiscal_documents;
 create trigger olv_rhcs_fiscal_send_guard before update of status on public.olv_rhcs_fiscal_documents for each row execute function public.olv_rhcs_fiscal_send_guard();
+
+-- Serialize a production NF-e reservation and draft deletion on the same collection row.
+-- This does not change existing drafts, reservations or fiscal sequences.
+create or replace function public.olv_rhcs_draft_reservation_guard() returns trigger
+language plpgsql security invoker set search_path='' as $$
+declare drafts jsonb;
+begin
+  if tg_table_name='olv_rhcs_fiscal_documents' then
+    select data into drafts from public.olv_rhcs_hml_collections where key='webDrafts' for update;
+    if not exists(select 1 from jsonb_array_elements(drafts) d
+                  where d->>'id'=new.source_id and d->>'status'='RASCUNHO') then
+      raise exception 'FISCAL_SOURCE_MISSING';
+    end if;
+  elsif exists(
+    select 1 from jsonb_array_elements(old.data) d
+    join public.olv_rhcs_fiscal_documents f on f.kind='NFE' and f.environment=1 and f.source_id=d->>'id'
+    where d->>'status'='RASCUNHO' and not exists (
+      select 1 from jsonb_array_elements(new.data) n
+      where n->>'id'=d->>'id' and n->>'status' in ('RASCUNHO','AUTORIZADO','CANCELADO')
+    )
+  ) then
+    raise exception 'FISCAL_DRAFT_RESERVED';
+  end if;
+  return new;
+end; $$;
+revoke all on function public.olv_rhcs_draft_reservation_guard() from public,anon,authenticated;
+grant execute on function public.olv_rhcs_draft_reservation_guard() to service_role;
+create or replace trigger olv_rhcs_check_draft_before_reserve
+before insert on public.olv_rhcs_fiscal_documents for each row
+when (new.kind='NFE' and new.environment=1 and new.status='PREPARADO')
+execute function public.olv_rhcs_draft_reservation_guard();
+create or replace trigger olv_rhcs_check_reservation_before_delete
+before update of data on public.olv_rhcs_hml_collections for each row
+when (new.key='webDrafts')
+execute function public.olv_rhcs_draft_reservation_guard();

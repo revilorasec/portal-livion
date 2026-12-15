@@ -1,5 +1,6 @@
 import { nextNFe } from './fiscal-numbering.mjs';
-import { AppError } from './domain.mjs';
+import { completeReturnDraft } from './fiscal-draft.mjs';
+import { AppError, requireAccess } from './domain.mjs';
 import { companyConfig, digits, text, validCNPJ } from './rhcs-model.mjs';
 import { catalogView } from './rhcs-model.mjs';
 import { returnBalance } from './rhcs-read.mjs';
@@ -167,11 +168,11 @@ export async function writeWindows(repo,path,method,body,context){
     const keys=draft.type==='VENDA'?['webDrafts']:['webDrafts','GNFEENTRADA','PRODUTOSNFEENTRADA','SICNOVO_DEVITENS','controls','columnTypes'];
     return transaction(repo,keys,async data=>{
       let current=body.rascunho_id?data.webDrafts.find(d=>d.id===Number(body.rascunho_id)):body.romaneio_id?data.webDrafts.find(d=>d.romaneio_id===Number(body.romaneio_id)&&d.status==='TEMPORARIO'&&d.actor===context.actor):null;
-      if(body.rascunho_id&&!current)fail('Rascunho não encontrado.');
+      if(body.rascunho_id&&(!current||!['RASCUNHO','TEMPORARIO'].includes(current.status)))fail('Rascunho não encontrado.');
       if(body.romaneio_id&&!current)fail('Reserva do romaneio não encontrada para seu usuário.');
       if(draft.type!=='VENDA')await validateReturn(data,draft,current?.id);
       if(!current){const id=Math.max(2000000000,...data.webDrafts.map(d=>d.id))+1;current={id,token:uuid(),nnf:numbering.proxima_nfe,serie:numbering.serie,label:numbering.proxima_nfe+'/'+numbering.serie,createdAt:context.now,status:'RASCUNHO'};data.webDrafts.push(current);}
-      Object.assign(current,draft,{updatedAt:context.now,actor:context.actor,status:'RASCUNHO',expiresAt:null});
+      Object.assign(current,completeReturnDraft(draft,data.GNFEENTRADA),{updatedAt:context.now,actor:context.actor,status:'RASCUNHO',expiresAt:null});
       return {ok:true,token:current.token,nnf:current.nnf,serie:current.serie,referencias:current.referencias,rascunho_id:current.id,ini:'RASCUNHO — SEM VALOR FISCAL'};
     },context);
   }
@@ -182,21 +183,35 @@ export async function writeWindows(repo,path,method,body,context){
   }
   const draft=path.match(/^\/api\/rascunho\/(\d+)$/);
   if(draft)return transaction(repo,['webDrafts','GNFEENTRADA','PRODUTOSNFEENTRADA','SICNOVO_DEVITENS','controls','columnTypes'],async data=>{
-    const current=data.webDrafts.find(d=>d.id===Number(draft[1])&&d.status!=='EXCLUIDO');if(!current)fail('Rascunho não encontrado.');
+    const current=data.webDrafts.find(d=>d.id===Number(draft[1])&&d.status==='RASCUNHO');if(!current)fail('Rascunho não encontrado.');
     const items=body.itens?.map(patch=>({...current.itens.find(i=>Number(i.id)===Number(patch.id)),...patch}))||current.itens;
     const normalized=normalizeDraft({...current,...body,itens:items,infcpl:body.obs??current.infcpl});
     if(normalized.type!=='VENDA')await validateReturn(data,normalized,current.id);
-    Object.assign(current,normalized,{updatedAt:context.now,actor:context.actor});return {ok:true,id:current.id};
+    Object.assign(current,completeReturnDraft(normalized,data.GNFEENTRADA),{updatedAt:context.now,actor:context.actor});return {ok:true,id:current.id};
   },context);
   if(path==='/api/notas-entrada/excluir')return transaction(repo,['GNFEENTRADA'],data=>{data.GNFEENTRADA=data.GNFEENTRADA.filter(r=>Number(r.id_nfe)!==Number(body.id));return {ok:true};},context);
   if(path==='/api/devolucao/numeracao')return transaction(repo,['webDrafts'],data=>{
-    const draft=data.webDrafts.find(d=>d.token===body.token);if(!draft)fail('Rascunho não encontrado.');
+    const draft=data.webDrafts.find(d=>d.token===body.token&&d.status==='RASCUNHO');if(!draft)fail('Rascunho não encontrado.');
     const number=Number(body.nnf);if(!Number.isInteger(number)||number<1||number>999999999)fail('Número de teste inválido.');
-    if(data.webDrafts.some(d=>d.token!==body.token&&d.nnf===number))fail('Este número já está reservado em outro rascunho de teste.');
+    if(data.webDrafts.some(d=>d.status!=='EXCLUIDO'&&d.token!==body.token&&d.nnf===number))fail('Este número já está reservado em outro rascunho de teste.');
     draft.nnf=number;return {ok:true,nnf:number,serie:'999',ini:'RASCUNHO — SEM VALOR FISCAL'};
   },context);
   const excludeDraft=path.match(/^\/api\/nota\/saida\/(\d+)\/excluir-rascunho$/);
-  if(excludeDraft)return transaction(repo,['webDrafts'],data=>{const draft=data.webDrafts.find(d=>d.id===Number(excludeDraft[1]));if(!draft)fail('Somente rascunhos web podem ser excluídos nesta homologação.');draft.status='EXCLUIDO';draft.deletedAt=context.now;draft.deletedBy=context.actor;return {ok:true};},context);
+
+  if(excludeDraft){
+    requireAccess(context.ctx,'RHCS','editar_rascunhos');
+    const reason=clean(body.motivo,500);
+    if(method!=='POST'||body.confirmar!==true||reason.length<3)fail('Confirme a exclusão e informe o motivo.');
+    return transaction(repo,['webDrafts'],async data=>{
+      const draft=data.webDrafts.find(d=>d.id===Number(excludeDraft[1]));
+      if(!draft||draft.status!=='RASCUNHO'||draft.onlyHomologation)fail('Este rascunho não está disponível para exclusão.');
+      if((draft.updatedAt??null)!==body.updatedAt)throw new AppError(409,'DRAFT_CHANGED','O rascunho mudou. Atualize a lista e confira os dados antes de excluir.');
+      if(draft.fiscalDocumentId||draft.chave||draft.protocolo||draft.authorizedAt||(await repo.fiscalDraftLinks([draft.id])).length)
+        throw new AppError(409,'FISCAL_DRAFT_RESERVED','Este rascunho já tem uma NF-e reservada em produção. Consulte a emissão antes de prosseguir.');
+      Object.assign(draft,{status:'EXCLUIDO',deletedAt:context.now,deletedBy:context.actor,deletedReason:reason});
+      return {ok:true};
+    },context);
+  }
   if(path==='/api/preferencias-transportadoras')return transaction(repo,['SICNOVO_CLIENTETRANSP'],data=>{
     if(body.transportadora_id){
       const id=Number(body.transportadora_id);data.SICNOVO_CLIENTETRANSP=data.SICNOVO_CLIENTETRANSP.filter(r=>!(Number(r.id_transp)===id&&r.todos));

@@ -676,11 +676,12 @@ async function carregarRascunhos(){
     return;
   }
   const podeEmitir=SESSAO.admin || (SESSAO.permissoes && SESSAO.permissoes.emitir);
-  $('#tabelaRascunhos').innerHTML = `<div class="tabela-rolagem"><table><thead><tr><th>Nº</th><th>Destinatário</th><th>CNPJ</th><th>Data</th><th class="dir">Valor</th><th>Classificação</th><th></th></tr></thead>
+  $('#tabelaRascunhos').innerHTML = `<div class="tabela-rolagem"><table class="fiscal-itens"><thead><tr><th>Nº</th><th>Destinatário</th><th>CNPJ</th><th>Data</th><th class="dir">Valor</th><th>Classificação</th><th>Ações</th></tr></thead>
     <tbody>${dados.map(n=>`<tr onclick="abrirNota('saida',${n.id})">
-      <td><b>${esc(n.numero)}</b></td><td>${esc((n.destinatario||'').slice(0,38))}</td><td class="mono">${esc(n.cnpj)}</td>
-      <td>${esc(n.data)}</td><td class="dir">${fmtMoeda(n.valor)}</td><td>${esc(n.motivo)}</td>
-      <td class="dir">${podeEmitir?`<button class="btn" onclick="event.stopPropagation();continuarRascunho(${n.id})">Continuar emissão</button>`:'Somente consulta'}</td></tr>`).join('')}</tbody></table></div>
+      <td data-label="Nº"><b>${esc(n.numero)}</b></td><td data-label="Destinatário">${esc(n.destinatario)}</td><td data-label="CNPJ" class="mono">${esc(n.cnpj)}</td>
+      <td data-label="Data">${esc(n.data)}</td><td data-label="Valor" class="dir">${fmtMoeda(n.valor)}</td>
+      <td data-label="Classificação">${esc(n.motivo)}${avisoReservaRascunho(n)}</td>
+      <td data-label="Ações"><div class="rascunho-acoes">${podeEmitir?`<button class="btn" onclick="event.stopPropagation();continuarRascunho(${n.id})">Continuar emissão</button>`:'Somente consulta'}${botaoExcluirRascunho(n)}</div></td></tr>`).join('')}</tbody></table></div>
     <div style="padding:10px 14px;color:var(--cinza-400);font-size:12px">${resposta.total} rascunho(s) válido(s)</div>`;
 }
 
@@ -843,7 +844,7 @@ async function abrirNota(tipo,id){
     acoes = `<button class="btn" onclick="continuarRascunho(${n.id})">Continuar emissão</button>` + acoes;
 
   if(tipo==='saida' && n.status==='rascunho' && n.pode_excluir_rascunho)
-    acoes = `<button class="btn" style="background:var(--vermelho);margin-right:auto" onclick="excluirRascunhoNFe(${n.id},'${esc(n.numero)}')">Excluir rascunho</button>` + acoes;
+    acoes = botaoExcluirRascunho(n) + acoes;
 
   if(tipo==='entrada' && n.pode_ajustar_saldo_devolucao && n.devolucao_saldo){
     if(n.devolucao_saldo.marcada_total)
@@ -961,30 +962,37 @@ async function reabrirDevolucaoDetalhe(numero,id){
   }
 }
 
-async function excluirRascunhoNFe(id,numero){
-  if(!confirm(
-    `Excluir o rascunho ${numero}?\n\n`+
-    'A exclusão é lógica e não reutiliza numeração fiscal.'
-  )) return;
-
-  const motivo=prompt('Motivo da exclusão do rascunho:','Rascunho abandonado');
-  if(motivo===null) return;
-
-  if(motivo.trim().length<3){
-    alert('Informe o motivo.');
-    return;
-  }
-
+function avisoReservaRascunho(n){
+  const r=n.reserva_fiscal;
+  if(!r)return '';
+  const estado=r.status==='ASSINADO'?'Assinada, sem envio confirmado':esc(r.status);
+  return `<small class="reserva-fiscal">NF-e ${esc(r.number)}/${esc(String(r.series).padStart(3,'0'))} · ${estado}. Exclusão bloqueada pela reserva fiscal.</small>`;
+}
+function botaoExcluirRascunho(n){
+  if(!n.pode_excluir_rascunho)return '';
+  return `<button class="btn btn-claro excluir-rascunho" type="button" data-numero="${esc(n.numero)}" data-versao="${esc(n.updatedAt)}" onclick="event.stopPropagation();excluirRascunhoNFe(${n.id},this)">Excluir rascunho</button>`;
+}
+async function excluirRascunhoNFe(id,button){
+  if(button.disabled)return;
+  const {numero,versao}=button.dataset;
+  if(!confirm(`Excluir o rascunho ${numero}?\n\nEle sairá da lista e os itens ficarão disponíveis novamente. A numeração fiscal será preservada.`))return;
+  const motivo=prompt('Informe o motivo da exclusão','Rascunho abandonado');
+  if(motivo===null)return;
+  if(motivo.trim().length<3){alert('Informe o motivo da exclusão com pelo menos três caracteres.');return;}
+  button.disabled=true;
   try{
-    await apiPost(
-      `/api/nota/saida/${id}/excluir-rascunho?empresa=${empresaAtual}`,
-      {motivo:motivo.trim()}
-    );
-    fecharModal();
-    carregarNotas('saida');
-  }catch(e){
-    alert('Exclusão bloqueada: '+e.message);
-  }
+    await apiPost(`/api/nota/saida/${id}/excluir-rascunho?empresa=${empresaAtual}`,
+      {confirmar:true,motivo:motivo.trim(),updatedAt:versao||null});
+  }catch(error){
+    alert('Exclusão bloqueada. '+error.message);
+    return;
+  }finally{button.disabled=false;}
+  fecharModal();
+  try{
+    if($('#tabelaRascunhos'))await carregarRascunhos();
+    else if($('#tabelaNotas'))await carregarNotas('saida');
+    else await pgDashboard();
+  }catch{alert('Rascunho excluído. Atualize a página para recarregar a lista.');}
 }
 
 let rascunhoAtual = null;

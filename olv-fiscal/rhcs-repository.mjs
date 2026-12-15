@@ -13,6 +13,9 @@ export class RhcsRepository {
       const error=await response.json().catch(()=>({}));
       if(/BACKUP_FISCAL_BUSY/.test(error.message||''))throw new AppError(409,'BACKUP_BUSY','Há uma operação fiscal em processamento. Aguarde sua conclusão e tente o backup novamente.');
       if(/BACKUP_BUSY/.test(error.message||''))throw new AppError(409,'BACKUP_BUSY','Já existe um backup sendo preparado. Aguarde sua conclusão; preparos interrompidos são liberados após 30 minutos.');
+      if(error.message==='FISCAL_SOURCE_CHANGED')throw new AppError(409,'FISCAL_SOURCE_CHANGED','O rascunho e os dados assinados estão diferentes. O envio foi bloqueado. Reabra o mesmo rascunho e confira os itens, o transporte e os pesos.');
+      if(error.message==='FISCAL_SOURCE_MISSING')throw new AppError(409,'FISCAL_SOURCE_MISSING','O rascunho não está mais disponível. Atualize a lista e consulte a situação da emissão.');
+      if(error.message==='FISCAL_DRAFT_RESERVED')throw new AppError(409,'FISCAL_DRAFT_RESERVED','Exclusão bloqueada. Já existe uma reserva de NF-e em produção para este rascunho.');
       if(/REVISION_CONFLICT|REQUEST_CONFLICT|FISCAL_LOCKED/.test(error.message||''))throw new AppError(409,'REVISION_CONFLICT','A operação foi atualizada ou já está em processamento. Consulte a situação antes de reenviar.');
       throw new AppError(503,'RHCS_STORAGE','O armazenamento do OLV Fiscal RHCS não respondeu (HTTP '+response.status+' / '+String(error.code||'SEM_CODIGO').replace(/[^A-Z0-9_]/g,'').slice(0,30)+').');
     }
@@ -36,6 +39,15 @@ export class RhcsRepository {
   async fiscalUpdate(doc,patch,actor){return (await this.request('/rest/v1/rpc/olv_rhcs_fiscal_update',{method:'POST',body:JSON.stringify({p_id:doc.id,p_version:doc.version,p_patch:patch,p_actor:actor})})).json();}
   async fiscalGet(id){if(!/^[0-9a-f-]{36}$/i.test(id))throw new AppError(400,'FISCAL_ID','Documento inválido.');const [doc]=await (await this.request('/rest/v1/olv_rhcs_fiscal_documents?id=eq.'+id+'&select=*')).json();if(!doc)throw new AppError(404,'FISCAL_NOT_FOUND','Documento fiscal não encontrado.');return doc;}
   async fiscalByKey(key){if(!/^\d{44}$/.test(key))throw new AppError(400,'FISCAL_KEY','Chave inválida.');return (await (await this.request('/rest/v1/olv_rhcs_fiscal_documents?kind=eq.NFE&environment=eq.1&access_key=eq.'+key+'&select=id&limit=1')).json())[0]||null;}
+  async fiscalDraftLinks(ids){
+    const links=[];
+    if(!ids.every(id=>Number.isSafeInteger(id)&&id>0))throw new AppError(400,'DRAFT_ID','Identificação do rascunho inválida.');
+    for(let offset=0;offset<ids.length;offset+=100){
+      const path='/rest/v1/olv_rhcs_fiscal_documents?kind=eq.NFE&environment=eq.1&select=source_id,number,series,status&source_id=in.('+ids.slice(offset,offset+100).join(',')+')';
+      links.push(...await (await this.request(path)).json());
+    }
+    return links;
+  }
   async fiscalCounters(){return (await this.request('/rest/v1/olv_rhcs_fiscal_sequences?environment=eq.1&select=kind,series,next_number')).json();}
   async fiscalActionReserve(body){return (await this.request('/rest/v1/rpc/olv_rhcs_fiscal_action_reserve',{method:'POST',body:JSON.stringify(body)})).json();}
   async fiscalActionUpdate(event,patch,actor){return (await this.request('/rest/v1/rpc/olv_rhcs_fiscal_action_update',{method:'POST',body:JSON.stringify({p_id:event.id,p_version:event.version,p_patch:patch,p_actor:actor})})).json();}

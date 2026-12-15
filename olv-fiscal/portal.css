@@ -120,3 +120,51 @@ body:has(#painelArquivoFiscal[open]){overflow:hidden}
   .menu-compacto .info-grid{grid-template-columns:minmax(0,1fr)}
   .menu-compacto .card .num{font-size:26px}
 }
+
+/* Conferência de NF-e. A largura é limitada pela janela do portal em qualquer dispositivo. */
+#modalFundo:has(#fiscalNfeForm) .modal{min-width:0;max-width:1060px}
+#modalFundo:has(#fiscalNfeForm) #modalAcoes,#modalAcoes:has(.excluir-rascunho){flex-wrap:wrap}
+#fiscalNfeForm .portal-form{margin-top:16px}
+#fiscalNfeForm .campo,#fiscalNfeForm #rtcFields{min-inline-size:0;max-width:100%}
+#fiscalNfeForm #rtcFields{width:100%;line-height:1.5;overflow-wrap:anywhere}
+#rtcFields legend{font-weight:600;max-width:100%;padding:0 6px}
+#rtcFields .fiscal-itens,#rtcFields .fiscal-itens tbody{display:block;width:100%;min-width:0}
+#rtcFields .fiscal-itens thead{display:none}
+#rtcFields .fiscal-itens tr{
+  display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px 14px;
+  padding:14px;margin:12px 0;border:var(--borda);border-radius:8px;background:var(--cinza-50);cursor:default
+}
+#rtcFields .fiscal-itens td{grid-column:span 4;min-width:0;padding:0;border:0;text-align:left;overflow-wrap:anywhere;white-space:normal}
+#rtcFields .fiscal-itens td:first-child{grid-column:1/-1;font-weight:600;color:var(--cinza-900)}
+#rtcFields .fiscal-itens td:first-child br{display:block}
+#rtcFields .fiscal-itens td:first-child::before{content:"Item ";display:inline}
+#rtcFields .fiscal-itens td:nth-child(2),#rtcFields .fiscal-itens td:nth-child(4){grid-column:span 5}
+#rtcFields .fiscal-itens td:nth-child(3){grid-column:span 2}
+#rtcFields .fiscal-itens td:nth-child(n+5):has(input:disabled){display:none}
+#rtcFields .fiscal-itens td:not(:first-child)::before{
+  content:attr(data-label);display:block;margin-bottom:4px;color:var(--cinza-600);font-size:13px;font-weight:600
+}
+#rtcFields .fiscal-itens :is(input,select){min-width:0;max-width:100%;width:100%;min-height:40px}
+#rtcFields select:disabled,#rtcFields input[readonly]{opacity:1;color:var(--cinza-600);background:var(--cinza-100)}
+#modalFundo #fiscalNfeForm label:has(>input[type=checkbox]){
+  display:flex!important;align-items:flex-start;gap:10px;line-height:1.5;cursor:pointer
+}
+#modalFundo #fiscalNfeForm input[type=checkbox]{flex:none;min-width:0;width:20px;height:20px;margin:1px 0;padding:0;accent-color:var(--azul)}
+#fiscalNfeStatus:not(:empty){margin-top:14px;line-height:1.5;overflow-wrap:anywhere}
+#tabelaRascunhos.vazio{padding:0;text-align:left;color:inherit}
+.rascunho-acoes{display:flex;flex-wrap:wrap;gap:8px}
+.rascunho-acoes .btn{white-space:normal;min-height:40px}
+.btn.excluir-rascunho{color:var(--vermelho);border-color:#fecaca}
+.btn.excluir-rascunho:hover{background:#fef2f2}
+.reserva-fiscal{display:block;margin-top:6px;color:#854d0e;line-height:1.45}
+@media(max-width:1000px),(pointer:coarse) and (hover:none){
+  #rtcFields .fiscal-itens :is(input,select){min-height:44px}
+  #tabelaRascunhos .tabela-rolagem{padding:12px}
+  .rascunho-acoes .btn{min-height:46px;flex:1 1 150px}
+}
+@media(max-width:800px){
+  #rtcFields .fiscal-itens tr{grid-template-columns:minmax(0,1fr);padding:10px}
+  #rtcFields .fiscal-itens tr td:nth-child(n){grid-column:1}
+  #rtcFields .fiscal-itens select{padding-inline:6px;font-size:14px}
+  #modalFundo #fiscalNfeForm #rtcFields{padding:10px!important}
+}

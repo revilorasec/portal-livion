@@ -11,6 +11,7 @@ export class MemoryRepository{
   constructor(data=seed()){this.rows=new Map(Object.entries(data).map(([key,data])=>[key,{key,data:structuredClone(data),revision:0}]));this.audit=new Map();this.files=new Map();}
   async get(key){const row=this.rows.get(key);if(!row)throw Error('Missing '+key);return structuredClone(row);}
   async data(key){if(!this.rows.has(key))throw Error('Missing '+key);return this.rows.get(key).data;}
+  async fiscalDraftLinks(ids){return (this.links||[]).filter(link=>ids.includes(Number(link.source_id)));}
   async replay(ctx){const old=this.audit.get(ctx.requestId);if(!old)return undefined;if(old.actor!==ctx.actor||old.fingerprint!==ctx.fingerprint)throw new AppError(409,'REQUEST_CONFLICT','Replay conflict');return structuredClone(old.result);}
   async commit(changes,ctx){const previous=await this.replay(ctx);if(previous!==undefined)return previous;
     for(const change of changes)if(this.rows.get(change.key).revision!==change.revision)throw new AppError(409,'REVISION_CONFLICT','Revision conflict');

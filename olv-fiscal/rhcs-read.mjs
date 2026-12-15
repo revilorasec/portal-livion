@@ -47,6 +47,16 @@ export async function documentInfo(repo,kind,key,event=null){
   const selected=event?matches.find(file=>/cce|evento/i.test(file.path)&&file.path.includes(String(event))):(kind==='xml'?matches.find(file=>/-procnfe\.xml$/i.test(file.path)):null)||matches.find(file=>!/cce|canc|evento/i.test(file.path.split('/').at(-1)));
   return selected||(!event&&kind==='pdf'?matches.find(file=>/cancelada/i.test(file.path)):null)||null;
 }
+async function draftActions(repo,drafts,ctx){
+  const ids=drafts.filter(d=>d.status==='RASCUNHO'&&!d.onlyHomologation).map(d=>d.id);
+  const links=new Map((await repo.fiscalDraftLinks(ids)).map(f=>[Number(f.source_id),f]));
+  return draft=>{
+    const link=links.get(draft.id);
+    return {updatedAt:draft.updatedAt??null,reserva_fiscal:link||null,
+      pode_excluir_rascunho:allowed(ctx,'RHCS','editar_rascunhos')&&draft.status==='RASCUNHO'&&!draft.onlyHomologation&&
+        !draft.fiscalDocumentId&&!draft.chave&&!draft.protocolo&&!draft.authorizedAt&&!link};
+  };
+}
 export async function noteDetail(repo,kind,id){
   const own=kind==='saida'?(await repo.data('webDrafts')).find(d=>d.id===id&&['RASCUNHO','TEMPORARIO'].includes(d.status)):null;
   if(own)return {id,numero:own.label,serie:own.serie||'001',data_emissao:dateBR(own.updatedAt),status:'rascunho',chave:'',protocolo:'',
@@ -91,10 +101,15 @@ export async function readWindows(repo,path,params,ctx,{parseXML}={}){
     return rows.map(({raw,...n})=>n);
   }
   if(path==='/api/notas/naturezas')return {itens:[...new Set((await repo.data('GNFE')).map(r=>text(r.naturezaop)).filter(Boolean))].sort().map(n=>({valor:n,rotulo:n}))};
-  const detail=path.match(/^\/api\/nota\/(entrada|saida)\/(\d+)$/);if(detail){const note=await noteDetail(repo,detail[1],Number(detail[2]));note.pode_cancelar_nfe=!!note.chave&&allowed(ctx,'RHCS','eventos');return note;}
+  const detail=path.match(/^\/api\/nota\/(entrada|saida)\/(\d+)$/);if(detail){const note=await noteDetail(repo,detail[1],Number(detail[2]));if(detail[1]==='saida'&&note.status==='rascunho'){
+    const draft=(await repo.data('webDrafts')).find(d=>d.id===note.id);
+    if(draft)Object.assign(note,(await draftActions(repo,[draft],ctx))(draft));
+  }
+  note.pode_cancelar_nfe=!!note.chave&&allowed(ctx,'RHCS','eventos');return note;}
   if(path==='/api/dashboard/detalhes/rascunhos'){
     const drafts=(await repo.data('webDrafts')).filter(d=>d.status==='RASCUNHO'&&!d.onlyHomologation).filter(d=>!get('q')||normalize(JSON.stringify(d)).includes(normalize(get('q'))));
-    return {itens:drafts.map(d=>({id:d.id,numero:d.label,cliente:d.dest.nome,destinatario:d.dest.nome,cnpj:d.dest.cnpj,data:dateBR(d.updatedAt),valor:d.itens.reduce((s,i)=>s+Number(itemCents(i))/100,0),status:'rascunho',motivo:d.type==='VENDA'?'Venda · rascunho':'Devolução · rascunho',origem_registro:d.origem||'WEB'})),total:drafts.length};
+    const actions=await draftActions(repo,drafts,ctx);
+    return {itens:drafts.map(d=>({...actions(d),id:d.id,numero:d.label,cliente:d.dest.nome,destinatario:d.dest.nome,cnpj:d.dest.cnpj,data:dateBR(d.updatedAt),valor:d.itens.reduce((s,i)=>s+Number(itemCents(i))/100,0),status:'rascunho',motivo:d.type==='VENDA'?'Venda · rascunho':'Devolução · rascunho',origem_registro:d.origem||'WEB'})),total:drafts.length};
   }
   if(path==='/api/dashboard/detalhes/sem-retorno'){
     const notes=await pendingFiscalNotes(repo,await notesView(repo,'saida',params),parseXML);
