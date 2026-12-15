@@ -1157,6 +1157,17 @@ async function emitirCartaCorrecao(id){
   }
 }
 
+function devVolumesRascunho(r={}){
+  const volumes=r.volumes||{},transporte=r.transp||{};
+  return Object.fromEntries(['qvol','especie','peso_l','peso_b','marca','numero'].map(key=>[key,volumes[key]??transporte[key]??(key==='especie'?'CAIXA':'')]));
+}
+function devVolumesDaTela(){
+  const volumes={...(dev.volumes||{})};
+  for(const [id,key]of Object.entries({devQvol:'qvol',devEsp:'especie',devPesoL:'peso_l',devPesoB:'peso_b',impMarca:'marca'})){
+    const campo=$('#'+id);if(campo)volumes[key]=campo.value;
+  }
+  return volumes;
+}
 async function continuarRascunho(id){
   fecharModal();
   document.querySelectorAll('.menu a').forEach(x=>x.classList.remove('ativo'));
@@ -1172,7 +1183,7 @@ async function continuarRascunho(id){
     nnf: r.nnf || ns.nnf, serie: r.serie || ns.serie,
     rascunhoDados: r, cliente: {cnpj:r.cnpj, nome:r.cliente},
     multi: {dest:r.dest, notas:[{numero:r.numero, data:r.data_emissao, itens:r.itens}]},
-    porNota: {[r.numero]:'rascunho'}, itens: [], rascunhoItensPorId: {}
+    porNota: {[r.numero]:'rascunho'}, itens: [], rascunhoItensPorId: {},volumes:devVolumesRascunho(r)
   };
   r.itens.forEach(i=>dev.rascunhoItensPorId[i.id]=i);
   devPassoRascunhoItens();
@@ -1209,6 +1220,7 @@ function devItensRascunhoDaTela(){
   });
 }
 function devPassoRascunhoItens(){
+  dev.volumes=devVolumesDaTela();
   const r = dev.rascunhoDados;
   const item = i => `<tr data-id="${i.id}" style="cursor:default">
     <td class="mono">${esc(i.codigo)}</td>
@@ -1275,11 +1287,12 @@ async function devPassoRascunhoConfig(){
         <button class="btn btn-claro" onclick="devPasso4('rascunho')">Baixar Rascunho</button>
         <button class="btn" onclick="devPasso4()">Próximo</button></div></div>`;
   dev.transps = transps;
-  const tr = r.transp || {};
-  $('#devFrete').value = (tr.modfrete || '9').toString();
-  $('#devQvol').value = tr.qvol || '';
-  $('#devPesoL').value = tr.peso_l || '';
-  $('#devPesoB').value = tr.peso_b || '';
+  const tr = r.transp || {},volumes=dev.volumes||devVolumesRascunho(r);
+  $('#devFrete').value = (tr.modfrete ?? '9').toString();
+  $('#devQvol').value = volumes.qvol ?? '';
+  $('#devEsp').value = volumes.especie ?? 'CAIXA';
+  $('#devPesoL').value = volumes.peso_l ?? '';
+  $('#devPesoB').value = volumes.peso_b ?? '';
   const trIx = transps.findIndex(t => (t.nome||'').toLowerCase() === (tr.nome||'').toLowerCase());
   if(trIx >= 0) $('#devTransp').value = String(trIx);
 }
@@ -2908,14 +2921,14 @@ async function devPasso4(modo){
     transp: trIx==='' ? {modfrete: $('#devFrete').value} : {
       modfrete: $('#devFrete').value, nome: tr.nome, cnpj: tr.cnpj, ie: tr.ie,
       endereco: tr.endereco, cidade: tr.cidade, uf: tr.uf, placa: tr.placa },
-    volumes: { qvol: $('#devQvol').value, especie: $('#devEsp').value,
-      peso_l: $('#devPesoL').value, peso_b: $('#devPesoB').value },
+    volumes: devVolumesDaTela(),
     infcpl: $('#devInfcpl').value,    romaneio_id: dev.romaneio_id || null,
     data_emissao: dev.data_emissao || null,
     data_saida: dev.data_saida || null,
     referencias: $('#devChavesOrigem') ? $('#devChavesOrigem').value : (dev.referencias || (dev.multi||{}).referencias || []),
 
   };
+  dev.volumes={...corpo.volumes};
   const assinatura=JSON.stringify(corpo);
   let prep=dev.preparacao;
   if(!dev.token || dev.assinaturaPreparacao!==assinatura || !prep){
@@ -2929,6 +2942,7 @@ async function devPasso4(modo){
     dev.token=prep.token;dev.nnf=prep.nnf;dev.serie=String(prep.serie).padStart(3,'0');
     dev.referencias=prep.referencias||[];
     dev.assinaturaPreparacao=assinatura;dev.preparacao=prep;
+    if(dev.rascunhoDados)Object.assign(dev.rascunhoDados,{volumes:{...corpo.volumes},transp:{...corpo.transp},obs:corpo.infcpl});
     dev.xmlGerado=false;dev.pdfUrl=null;dev.rascunhoConferivel=false;
   }
   if(dev.importado){
