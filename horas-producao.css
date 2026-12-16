@@ -134,3 +134,14 @@ dialog label{margin:17px 0}
 @media(max-width:650px){main{padding:12px 10px 28px}.top{padding:10px;align-items:flex-start;flex-direction:column;gap:7px}.brand{gap:10px}.brand img{width:112px;height:45px}.brand h1{font-size:15px}.top-actions{width:100%;justify-content:space-between}.card{padding:13px}.period,.section-title,.person-top,.settings-foot{align-items:stretch;flex-direction:column;gap:9px}.period label,.person-top label{width:100%;min-width:0}.fields.four{grid-template-columns:1fr 1fr;gap:10px}.settings-foot button{width:100%}.staff-overtime{grid-template-columns:1fr}.staff-overtime-foot{display:flex;justify-content:space-between;align-items:center}.compare-fields{grid-template-columns:1fr 1fr}.compare-fields label:last-child{grid-column:1/-1}.metric strong{font-size:18px}.bar-row{grid-template-columns:80px minmax(0,1fr) 66px;gap:6px}.tabs button{flex:1 1 140px}}
 @media(max-width:370px){.fields.four,.compare-fields,.metrics{grid-template-columns:1fr}.compare-fields label:last-child{grid-column:auto}}
 @media print{.top-actions,.tabs,.staff,.settings-foot button,.compare-fields,.staff-chips,td input,dialog{display:none!important}body{background:#fff}.card{break-inside:avoid;box-shadow:none}.table-wrap{overflow:visible}.matrix th,.matrix td{min-width:60px;padding:4px}.matrix th:first-child,.matrix td:first-child{position:static;min-width:70px}.saturday td,.sunday td{print-color-adjust:exact}}
+
+@media screen {
+body .top {border-bottom-width:3px;padding-block:11px}
+html:not([data-livion-theme=dark]) .top {background:#eaf2fb;color:#173c65;border-color:#edd591}
+html:not([data-livion-theme=dark]) .top .brand h1 {color:#173c65}
+html:not([data-livion-theme=dark]) .top :is(.brand span,.top-actions span) {color:#415f81}
+#app :is(.period,.person-top) {border-top-width:2px;border-top-color:#a4c2df}
+#app :is(.period,.person-top) label {font-size:14px;line-height:1.4;font-weight:600}
+#app :is(#month,#selectedEmployee) {font-size:16px;min-height:46px;font-weight:600;font-variant-numeric:tabular-nums;max-width:100%;border-radius:10px}
+#app :is(.period,.person-top) h2 {letter-spacing:-.015em}
+}
