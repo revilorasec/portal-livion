@@ -16,3 +16,15 @@ body.expense-app{--navy:#21486b;--blue:#365c7c;--red:#a55252;--green:#4c7664;--a
 @media(max-width:1150px){.expense-app .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.expense-app .person-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.expense-app .content{padding:22px}.expense-app .top{padding:14px 22px}}
 @media(max-width:760px){.expense-app .layout{display:block}.expense-app .side{height:auto;padding:8px 12px;display:block;border-right:0;border-bottom:1px solid var(--line);z-index:25}.expense-app .brand,.expense-app .side-note{display:none}.expense-app .nav{display:flex;gap:4px;overflow:auto}.expense-app .nav button{white-space:nowrap;padding:9px 10px;font-size:12px}.expense-app .nav button span{display:none}.expense-app .top{position:static;min-height:64px;padding:12px 16px}.expense-app .top h1{width:100%;font-size:13px}.expense-app .top .grow{display:none}.expense-app .top .select{min-width:0;flex:1}.expense-app .content{padding:20px 14px 40px}.expense-app .hero{align-items:start;gap:12px}.expense-app .hero h2{font-size:24px}.expense-app .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.expense-app .kpi{padding:14px;min-height:140px}.expense-app .kpi .n{font-size:22px}.expense-app .person-grid{grid-template-columns:1fr}.expense-app .period-bar{padding:14px;gap:10px}.expense-app .period-bar label{flex:1;min-width:120px}.expense-app .period-bar input{width:100%;min-width:0}.expense-app .period-bar .flow-actions{width:100%}.expense-app .grid2{grid-template-columns:1fr}.expense-app .person-filters label{flex:1;min-width:135px}.expense-app .person-filters select{width:100%;max-width:100%}.expense-app .person-filters .search{width:100%;flex-basis:100%}.expense-app .reimb-row input[data-rv]{grid-column:2;width:100%}.expense-app .modal-bg{padding:8px}.expense-app .modal{padding:16px;max-height:95dvh}.expense-app .modal-actions .btn{flex:1}.expense-app .section-heading{align-items:start;flex-wrap:wrap}}
 @media print{.expense-app .period-bar,.expense-app .flow-actions,.expense-app .person-filters{display:none!important}}
+
+@media screen {
+html[data-livion-app=expenses] body #home #homeNew:not(:disabled) {
+  background:#d8eafb!important;border-color:#92b6d9!important;color:#173f6a!important;font-weight:700
+}
+html[data-livion-theme=dark] body #home #homeNew:not(:disabled) {
+  background:#29496d!important;border-color:#6388b2!important;color:#edf6ff!important
+}
+html[data-livion-app=expenses] body #home .flow-actions #dashboardApprove {border-inline-start:4px solid #cc9c37!important;font-weight:700}
+html[data-livion-app=expenses] body #home .flow-actions #dashboardReimburse {border-inline-start:4px solid #4e9a89!important;font-weight:600}
+html[data-livion-app=expenses] body #home .flow-actions #dashboardPaid {border-inline-start:4px solid #7097be!important}
+}
