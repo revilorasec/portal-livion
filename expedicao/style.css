@@ -9,3 +9,33 @@
 .action-notice{margin:0;scroll-margin:24px;overflow-wrap:anywhere}
 .note-entry{min-width:0}.note-entry>.note{width:100%;height:auto}.draft-entry{grid-column:1/-1}.remove-draft{width:100%;margin-top:5px;padding:8px;font-size:11px;min-height:36px}.remove-draft:hover{color:#9c2531;background:#fff4f4}@media(max-width:700px){.remove-draft{min-height:44px;font-size:13px}}
 .piece-search{display:flex;align-items:end;gap:14px;margin-bottom:18px;flex-wrap:wrap}.piece-search label{flex:1;min-width:min(280px,100%)}.piece-search p{margin:0 0 10px;white-space:nowrap}.table-sort{display:flex;align-items:center;gap:8px;width:100%;padding:4px 0;min-height:36px;background:transparent;color:inherit;border:0;border-radius:4px;text-align:left;font:inherit;font-weight:700;text-transform:inherit;letter-spacing:inherit}.table-sort:hover{color:var(--blue)}.table-sort:focus-visible{outline:2px solid #17638d;outline-offset:3px}.sort-arrow{font-size:14px;color:#687f8e}th[aria-sort=ascending],th[aria-sort=descending]{background:#e8f1f7;color:var(--blue)}#items [data-empty] td{text-align:center;color:var(--muted);padding:24px}@media(max-width:700px){.piece-search{gap:4px;margin-bottom:14px}.piece-search label{flex-basis:100%}.piece-search input{font-size:16px}.piece-search p{margin:4px 0}.table-sort{min-height:44px}}
+
+@media screen {
+/* Lista de notas e conferência */
+#app .note-list {gap:12px}
+#notes .note {line-height:1.45;overflow-wrap:anywhere;border-radius:11px}
+#notes .note strong {font-size:16px;font-variant-numeric:tabular-nums}
+#notes .note span {font-size:14px;margin-block:3px}
+#notes .note small {font-size:12px;line-height:1.4}
+#notes .note.selected {box-shadow:inset 4px 0 var(--lv-accent,#245785)!important;border-color:var(--lv-accent,#245785)!important}
+#detail :is(.note-heading,.detail-title,.panel,.note-identities) {min-width:0;overflow-wrap:anywhere}
+#detail .note-heading h2 {line-height:1.25;letter-spacing:-.02em}
+#detail :is(th,td) {font-variant-numeric:tabular-nums}
+@media (min-width:1001px) {
+  main {max-width:2000px;padding-inline:clamp(18px,1.6vw,32px);margin-top:16px}
+  header {padding-block:18px}
+  #app .layout {grid-template-columns:clamp(270px,20vw,360px) minmax(0,1fr);gap:16px}
+  #detail .panel {padding:20px}
+}
+@media (max-width:700px) {
+  main {padding-inline:10px}
+  #app .layout {gap:10px}
+  #app .note-list {gap:8px}
+  #notes .note {padding:10px}
+  #notes .note strong {font-size:15px}
+  #notes .note span {font-size:13px}
+  #detail .panel {padding:13px}
+  #detail .note-identities {gap:10px;margin-bottom:12px}
+  #detail .note-heading p {line-height:1.5}
+}
+}
