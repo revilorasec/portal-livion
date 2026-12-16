@@ -184,3 +184,12 @@ body:has(#painelArquivoFiscal[open]){overflow:hidden}
   #nfeResultado .modal-corpo,#nfeResultado .acoes{padding:16px}
   #nfeResultado .btn{width:100%}
 }
+
+@media screen {
+#appPrincipal .estado-emissao {line-height:1.5;font-weight:600;overflow-wrap:anywhere;border-inline-start-width:4px;margin-bottom:16px}
+#appPrincipal .estado-emissao.ok {border-inline-start-color:#288363}
+#dash .cards .card.alerta-atencao {background:#fffaeb;border-color:#e6cf95;border-inline-start:4px solid #b57a12}
+#dash .cards .alerta-atencao :is(.num,.desc) {color:#754900;font-weight:600}
+#usuarioMenuOpcoes button.usuario-sair {background:#f1f4f8;color:#364e65;border:1px solid #d8e1ea;font-weight:600}
+#usuarioMenuOpcoes button.usuario-sair:hover {background:#e3ebf3;color:#1a415f}
+}
