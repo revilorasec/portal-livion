@@ -2,6 +2,13 @@
 export const presentationVersion = '2026.12.13.1';
 export const financeStyles = `
 @media screen {
+  .pd-dashboard :is(.pd-heading,.fh-hero,.fh-home-toolbar) h2 {font-size:clamp(20px,1.8vw,23px);font-weight:600;letter-spacing:-.015em}
+  .pd-dashboard :is(.fh-metric,.pd-cash-metric) {border:1px solid var(--border);border-inline-start:3px solid light-dark(#80add6,#6796c6);font-variant-numeric:tabular-nums;line-height:1.45}
+  .pd-dashboard :is(.fh-metric,.pd-cash-metric) :is(strong,b) {font-weight:700;font-size:1.14em;overflow-wrap:anywhere}
+  .pd-dashboard .fh-period {padding:10px 12px;margin-block:10px;border-radius:10px;background:light-dark(#edf4fb,#1f3249)}
+  .pd-dashboard .fh-period :is(label,input,select),.pd-dashboard .fh-home-horizon {font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+  .pd-dashboard .fh-status--late {font-weight:700}
+
   html[data-palette] { color-scheme:light!important }
   html[data-palette=dark] { color-scheme:dark!important; background:#0c1220 }
   html[data-palette=dark] :is(body,.pd-dashboard,.ea-manager) { --background:#0c1220;--surface:#151f30;--card:#151f30;--border:#33465e;--text:#edf2fa;--secondary:#b4c4d8;color-scheme:dark!important;background:#0c1220!important;color:#edf2fa!important }
