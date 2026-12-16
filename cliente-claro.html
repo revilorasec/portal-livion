@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Status de Reparos | Livion Solutions</title>
-<link rel="icon" type="image/png" href="./assets/livion-logo.png">
+<link rel="icon" type="image/png" href="./assets/app-icons/reparos-claro-64.png">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{
@@ -131,7 +131,19 @@ html.portal-embedded .app{padding-top:10px!important}
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="./livion-appearance.js?v=3" data-app="claro"></script><link rel="stylesheet" href="./livion-appearance.css?v=4"></head>
+<script src="./livion-appearance.js?v=3" data-app="claro"></script><link rel="stylesheet" href="./livion-appearance.css?v=4"><style>
+@media screen {
+.app .hero {border-image:none;border-block:2px solid #e8babe;box-shadow:none}
+html:not([data-livion-theme=dark]) .app .hero {background:linear-gradient(115deg,#fff 55%,#fff6f6)}
+.app .hero::after {opacity:.28}
+.app .kpi::before {height:3px;opacity:.62}
+.app .stage-card:not(.active) {background-image:none;box-shadow:none}
+.app .stage-card.active {border-width:2px}
+.app .stage-card b,.app .kpi b {font-variant-numeric:tabular-nums}
+html[data-livion-theme=dark] body .app .hero {border-block-color:#81414c!important}
+}
+</style>
+</head>
 <body data-portal-version="V7-MAPA-REGIONAL">
 <div class="app">
 <header class="hero">

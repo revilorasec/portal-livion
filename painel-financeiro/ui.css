@@ -9,3 +9,12 @@ header{gap:14px;justify-content:space-between;padding:16px 24px;border-color:var
 
 label{align-items:stretch}#accountingReports [data-send]{background:#f4c400;color:#382d04;border:1px solid #dfb300;padding:10px 15px}header #reportButton{background:#a8460b;border-color:#a8460b;color:#fff}
 @media(max-width:760px){#importer .import-fields label{flex:initial;align-items:stretch}.import-fields{gap:14px}}
+
+@media screen {
+header .heading h1 {font-size:clamp(20px,1.7vw,24px);font-weight:600;letter-spacing:-.02em;line-height:1.25}
+header .heading :is(.release,#version) {font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;background:var(--lv-layer,#eef3f8);color:var(--lv-muted,#465c70)}
+html[data-livion-theme=dark] header .heading #version {background:#202f44!important;color:#c7d7ed!important}
+body > header > button,header .header-actions :is(#refresh,button:not([data-livion-toggle])) {background:var(--lv-action,#e6f0fb);color:var(--lv-action-ink,#174579);border:1px solid var(--lv-action-line,#c4d8eb)}
+#accountingReports .accounting-head h2 {font-size:21px;font-weight:600}
+@media (min-width:761px) {header {padding-block:13px}}
+}
