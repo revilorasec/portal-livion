@@ -89,3 +89,36 @@ body:has(.workspace:not(.hidden)){overflow:hidden}
  .app-actions .btn{min-width:72px}
 }
 @media(max-width:400px){.app-group-tab{padding:5px 6px}.app-actions{gap:6px}}
+
+@media screen {
+/* Identidade dos grupos no catálogo e na barra de aplicativos */
+.livion-portal :is(.app-card,.workspace-app) {--tile:#e6f1fc;--ink:#20598d}
+.livion-portal :is([data-key=rh],[data-ws-app=rh],[data-key=desempenho-funcionarios],[data-ws-app=desempenho-funcionarios],[data-key=horas-producao],[data-ws-app=horas-producao]) {--tile:#f0ebfa;--ink:#66489a}
+.livion-portal :is([data-key=vtal],[data-ws-app=vtal],[data-key=reparos-claro],[data-ws-app=reparos-claro]) {--tile:#fbeaf0;--ink:#9b4065}
+.livion-portal :is([data-key=painel-financeiro],[data-ws-app=painel-financeiro],[data-key=despesas-reembolsos],[data-ws-app=despesas-reembolsos],[data-key=olv-fiscal],[data-ws-app=olv-fiscal]) {--tile:#fff4d4;--ink:#805910}
+.livion-portal #appCards .icon,.livion-portal #workspaceApps .workspace-app-icon {
+  background:var(--tile)!important;border:1px solid color-mix(in srgb,var(--ink) 14%,var(--tile))!important
+}
+.livion-portal #appCards .icon svg,.livion-portal #workspaceApps .workspace-app-icon svg {stroke:var(--ink);stroke-width:1.8;aspect-ratio:1}
+[data-livion-theme=dark] .livion-portal :is(#appCards .icon,#workspaceApps .workspace-app-icon) {
+  background:color-mix(in srgb,var(--ink) 38%,#152134)!important;border-color:color-mix(in srgb,var(--ink) 60%,#42536a)!important
+}
+[data-livion-theme=dark] .livion-portal :is(#appCards .icon,#workspaceApps .workspace-app-icon) svg {stroke:color-mix(in srgb,var(--tile) 74%,var(--ink))}
+.livion-portal #appCards .app-card {grid-template-rows:auto auto 1fr auto;align-content:start;border-radius:16px}
+.livion-portal #appCards .kicker {align-self:end;line-height:1.35}
+.livion-portal #appCards h2 {align-self:start;line-height:1.3}
+.livion-portal #appCards .app-actions {gap:8px;padding-top:12px;border-top:1px solid var(--lv-line,#dce6ef);align-self:end}
+.livion-portal #appCards .app-actions .btn {min-height:44px;border-radius:10px}
+html[data-livion-app=portal] body #appCards .app-actions .primary:not(:disabled) {
+  background:#dfedfb!important;color:#174778!important;border-color:#abc9e4!important;font-weight:700
+}
+html[data-livion-theme=dark] body #appCards .app-actions .primary:not(:disabled) {
+  background:#294666!important;color:#edf6ff!important;border-color:#537aa2!important
+}
+.livion-portal #workspaceApps .workspace-app {opacity:1}
+.livion-portal #workspaceApps .workspace-app-name {display:inline}
+.livion-portal #workspaceApps .workspace-app.active,.livion-portal #workspaceSelect {
+  background-color:var(--lv-action,#e4effc)!important;color:var(--lv-action-ink,#174579)!important;
+  border-color:var(--lv-action-line,#abc9e4)!important;box-shadow:inset 0 -3px #efc739!important;font-weight:700
+}
+}
