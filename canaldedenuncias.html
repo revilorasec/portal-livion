@@ -1,0 +1,33 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Canal de denúncias | Livion</title>
+<style>*{box-sizing:border-box}body{background:#edf3fa;color:#132b4a;font:16px/1.5 system-ui;margin:0}main{margin:1vh auto;padding:24px;max-width:690px}section{background:white;padding:22px;border-radius:16px;margin:16px 0}h1,h2{margin:0 0 10px;line-height:1.2}h2{font-size:20px}label{display:block;font-weight:600}button,textarea,select,input{font:inherit;width:100%;border:1px solid #adc3db;border-radius:10px;padding:11px;margin:6px 0 15px;background:white;color:inherit}button{background:#153d70;border:none;color:white;font-weight:600;cursor:pointer;margin-bottom:0}output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;color:#174e77;margin-top:16px}small{color:#405774}a{color:#194682;text-decoration:none;font-size:14px}h1{margin-top:18px;font-size:28px;color:#194682}body{background:#f6f8fa}section{border:1px solid #dce3eb}button{background:#eaf0f6;color:#345374;border:1px solid #b8cbde}button:disabled{cursor:wait}fieldset{border:none;margin:0;padding:0}legend{font-weight:600;margin-bottom:6px}.dest{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid #c7d5e4;border-radius:10px;margin-bottom:8px;cursor:pointer}.dest:has(:checked){background:#eef4fc;border-color:#194682}.dest input{width:20px;height:20px;margin:0;accent-color:#194682}.dest small{display:block;font-weight:400}output:not(:empty){padding:12px;background:#eef4fc;border-radius:10px}button:focus-visible,a:focus-visible{outline:3px solid #2682be}@media(max-width:500px){main{padding:12px}section{padding:16px}}</style>
+<main><a href="/" rel="noreferrer">← Portal Livion</a><h1>Canal de denúncias</h1>Envie seu relato sem entrar no Portal. Não pedimos nome nem e-mail. Para preservar sua identidade, evite dados que possam identificar você. Os serviços de hospedagem podem manter registros técnicos de acesso.
+<section><h2>Enviar relato</h2><form id="send" autocomplete="off"><fieldset><legend>Quem deve receber seu relato?</legend>
+<label class="dest"><input required type="radio" name="route" value="diretoria"><span>Cesar Oliver<small>CEO · Diretor executivo</small></span></label>
+<label class="dest"><input required type="radio" name="route" value="tecnico"><span>Marcelo Vilela<small>Diretor técnico</small></span></label></fieldset>
+<p>Somente a pessoa escolhida receberá seu relato no RH. O outro sócio não receberá cópia.</p><p id="mailState" role="status">Quando disponível, o canal também envia o texto completo ao e-mail corporativo do destinatário.</p>
+<p>Escolha alguém que não esteja envolvido. Se o relato envolver ambos, procure o sindicato ou as autoridades competentes.</p>
+<label>O que aconteceu?<textarea required name="message" minlength="10" maxlength="6000" rows="6" placeholder="Descreva os fatos, o período e o local." spellcheck="false"></textarea></label><small>O primeiro retorno ficará disponível pelo protocolo em até cinco dias úteis. Guarde o código em local seguro. Ele não pode ser recuperado.</small><button>Enviar sem identificação</button></form><output id="receipt" role="status"></output></section>
+<section><h2>Consultar retorno</h2><form id="check" autocomplete="off"><label>Protocolo<input name="code" required minlength="32" maxlength="32" pattern="[a-fA-F0-9]{32}" spellcheck="false"></label><button>Consultar</button></form><output id="result" role="status"></output></section></main>
+<script>
+const api='https://kvfjjtkwxxbvzlicwnrz.supabase.co/functions/v1/rh-relatos';
+fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'disponibilidade'})}).then(r=>r.json()).then(j=>{document.getElementById('mailState').textContent=j.email?'Também enviaremos o texto completo ao e-mail corporativo do destinatário.':'Envio por e-mail indisponível. Seu relato será entregue no RH e você poderá acompanhar a resposta pelo protocolo.'}).catch(()=>{});
+let protocol=crypto.randomUUID().replaceAll('-','');
+for(const form of document.forms)form.onsubmit=async ev=>{
+ ev.preventDefault();
+ const button=form.querySelector('button'),out=form.nextElementSibling,send=form.id==='send';
+ if(button.disabled)return;
+ const data=Object.fromEntries(new FormData(form));
+ if(send&&data.message.trim().length<10){out.textContent='Informe pelo menos dez caracteres.';return}
+ button.disabled=true;out.textContent='Aguarde…';
+ try{
+ const response=await fetch(api,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify(send?{...data,op:'enviar',code:protocol}:{op:'consultar',code:data.code.toLowerCase()})});
+ if(send&&response.status===409){out.textContent='Este protocolo já foi registrado. Consulte antes de enviar novamente.\n'+protocol;return}
+ if(response.status===429){out.textContent='Muitos envios neste momento. Aguarde um minuto e tente novamente.';return}
+ if(!response.ok){out.textContent=response.status===404?'Protocolo não encontrado. Confira o código.':'Não foi possível concluir. Tente novamente.';return}
+ const j=await response.json();
+ if(send){form.reset();form.hidden=true;out.textContent='Relato registrado para '+(data.route==='tecnico'?'Marcelo Vilela':'Cesar Oliver')+'. '+(j.delivery==='aceito'?'O serviço aceitou o envio do e-mail.':'O envio do e-mail não foi confirmado. O relato está disponível ao destinatário no RH.')+'\nGuarde o protocolo para consultar a resposta.\n'+protocol}
+ else out.textContent=j.situacao+'\n'+(j.retorno||'Ainda não há resposta disponível.');
+ }catch{out.textContent='Falha de conexão. Tente novamente.'+(send?' Se necessário, consulte o protocolo '+protocol:'')}
+ finally{button.disabled=false}
+};
+</script></html>
