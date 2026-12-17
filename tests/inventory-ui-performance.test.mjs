@@ -19,7 +19,7 @@ test('buscas e datas funcionam com catálogo grande sem reconstruir dados a cada
     Object.assign(stock[0], {is_favorite:true, stock_status:'ZERADO', balance:0});
     const requesters=Array.from({length:100},(_,i)=>({requester_id:'R'+i,name:'Pessoa '+i,status:'ATIVO'}));
     const recent=Array.from({length:5000},(_,i)=>({movement_id:'M'+i,product_id:'P'+i%1000,requester_id:'R'+i%100,movement_type:'SAIDA',quantity:1,user_email:'pessoa@example.invalid',occurred_at:'2026-11-18T12:00:00Z',recorded_at:'2026-11-18T12:00:01Z',source:'PORTAL',purpose:'CONSUMO_INTERNO'}));
-    const fixture={stock,recent,requesters,suppliers:[],parts:[],catalog:[],monthly:[],consumption:[],dashboard:{},registry_merges:[],portal_users:[],permissions:{product:true,entry:true,exit:true,viewValues:true,export:true},user:{name:'Teste',email:'test@example.invalid',profile:'ADMINISTRADOR',administrator:true}};
+    const fixture={stock,recent,requesters,suppliers:[],parts:[],catalog:[{option_id:'C1',option_type:'PURPOSE',value:'Projeto',active:true}],monthly:[],consumption:[],dashboard:{},registry_merges:[],portal_users:[],permissions:{product:true,entry:true,exit:true,viewValues:true,export:true},user:{name:'Teste',email:'test@example.invalid',profile:'ADMINISTRADOR',administrator:true}};
     await page.addInitScript(()=>{
       sessionStorage.setItem('portal_inventory_token','test-only');
       window.BroadcastChannel=class{postMessage(data){queueMicrotask(()=>this.onmessage?.({data:{type:'PORTAL_TOKEN_RESPONSE',requestId:data.requestId,token:'test-only'}}))}close(){}};
@@ -68,6 +68,26 @@ test('buscas e datas funcionam com catálogo grande sem reconstruir dados a cada
     });
     if(process.env.INVENTORY_PERF_REPORT)writeFileSync(process.env.INVENTORY_PERF_REPORT,JSON.stringify(measurements,null,2));
     console.log('Inventory measurements:',JSON.stringify(measurements));
+    // Let the modal observer run again after inserting the camera input.
+    await page.waitForSelector('#mp1 + .file-picker');
+    const checkCamera = async () => {
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+      assert.equal(await page.locator('#modalBody .file-picker').count(),1,'uma câmera por foto da retirada');
+      assert.equal(await page.locator('#mp1 + .file-picker input[type=file][hidden]').count(),1);
+    };
+    await checkCamera();
+    const photo = {name:'teste.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')};
+    for (const selector of ['#mp1','#mp1 + .file-picker button:first-child']) {
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'),page.locator(selector).click()]);
+      assert.equal(await chooser.element().getAttribute('capture'),selector==='#mp1'?null:'environment');
+      await chooser.setFiles(photo);
+      await checkCamera();
+      assert.equal(await page.locator('#mp1').evaluate(input => input.files[0].name),photo.name);
+      assert.ok(await page.locator('#mp1 + .file-picker img').isVisible());
+      await page.locator('#mp1 + .file-picker').getByText('Remover seleção').click();
+      assert.equal(await page.locator('#mp1').evaluate(input => input.files.length),0);
+      assert.ok(await page.locator('#mp1 + .file-picker img').isHidden());
+    }
     if(await page.evaluate(()=>!!document.querySelector('#fPurpose option[value=""]'))){
       assert.deepEqual(await page.evaluate(()=>['fProduct','fParty','fPurpose'].map(id=>document.getElementById(id).value)),['','','']);
       assert.ok(measurements.formNodes<10000,'background tables must not remain in the live form DOM');

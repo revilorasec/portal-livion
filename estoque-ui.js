@@ -25,6 +25,8 @@
     const camera = document.createElement('button'), remove = document.createElement('button'), status = document.createElement('small'), preview = document.createElement('img');
     camera.type = remove.type = 'button';camera.className = remove.className = 'btn';camera.textContent = 'Tirar foto';remove.textContent = 'Remover seleção';preview.alt = 'Prévia do arquivo selecionado';preview.hidden = remove.hidden = true;
     const capture = document.createElement('input');capture.type='file';capture.accept='image/*';capture.setAttribute('capture','environment');capture.hidden=true;
+    // The modal observer also sees this internal input. Never give it a second picker.
+    capture.dataset.inventoryPicker = '1';
     camera.onclick = () => {capture.setAttribute('capture','environment');capture.click();};
     capture.onchange = () => {if(!capture.files.length)return;const transfer = new DataTransfer();for(const file of capture.files)transfer.items.add(file);input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));};
     const update = () => {clearPreview(input);const file=input.files[0];status.textContent=file?file.name+' · pronto para salvar':'Galeria ou arquivo: selecione acima';remove.hidden=!file;preview.hidden=true;if(file?.type.startsWith('image/')){const url=URL.createObjectURL(file);previewURLs.set(input,url);preview.src=url;preview.hidden=false;}};
