@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <meta name="theme-color" content="#ffffff" />
 <title>Portal Livion</title>
-<script src="./app-installers.js?v=1"></script>
+<script src="./app-installers.js?v=2"></script>
 <script>
 const launchKey=new URLSearchParams(location.search).get('app'),launchInstaller=Object.hasOwn(APP_INSTALLERS,launchKey)?APP_INSTALLERS[launchKey]:null;
 const launchManifest=launchInstaller?.manifest||'./manifest.webmanifest',launchName=launchInstaller?.short||'Portal Livion',launchIcon=launchInstaller?.icon||'./assets/icons/livion-64.png',launchTouch=launchInstaller?.touch||'./assets/icons/livion-180.png';
@@ -135,14 +135,15 @@ function appIcon(key){const icons={
  estoque:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V6l9-4 9 4v5M3 14h7v7H3zM14 14h7v7h-7zM6.5 14v2M17.5 14v2M9 10h6"/></svg>`,
  'compras-cotacoes':`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l2.2 10a2 2 0 0 0 2 1.6h8a2 2 0 0 0 2-1.6L21 7H6M9 19a1 1 0 1 0 .01 0M18 19a1 1 0 1 0 .01 0M11 11h5"/></svg>`,
  'desempenho-funcionarios':`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l6-5 5 4 6-5M4 20v-6M10 20V10M16 20v-7M2 20h20M17 3h3v3"/></svg>`,
+ 'cotacoes-lpu-nokia':`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h10l6 6v12H4zM14 3v6h6M8 12h8M8 16h5"/></svg>`,
  'horas-producao':`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 10.5A9 9 0 1 0 11 21M12 6.5V12l3 1.5M18.5 15v7M15 18.5h7"/></svg>`,
  'despesas-reembolsos':`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20l-2-1.5L7 21l-3-2V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v5M8 8h6M8 12h3M17 12a4.5 4.5 0 1 0 .01 0M15.4 16.5h3.2"/></svg>`,
  vtal:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3M9 3h6v3H9zM8 13l3 3 5-6"/></svg>`
 };return icons[key]||`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect></svg>`}
 const APP_GROUPS=[{key:'operacao',label:'Operação'},{key:'clientes',label:'Clientes'},{key:'pessoas',label:'Pessoas'},{key:'gestao',label:'Gestão'}];
-const APP_GROUP_BY_KEY={expedicao:'operacao',fretes:'operacao',estoque:'operacao','compras-cotacoes':'operacao','reparos-claro':'clientes',vtal:'clientes',rh:'pessoas','desempenho-funcionarios':'pessoas','horas-producao':'pessoas','painel-financeiro':'gestao','despesas-reembolsos':'gestao','olv-fiscal':'gestao'};
+const APP_GROUP_BY_KEY={'cotacoes-lpu-nokia':'operacao',expedicao:'operacao',fretes:'operacao',estoque:'operacao','compras-cotacoes':'operacao','reparos-claro':'clientes',vtal:'clientes',rh:'pessoas','desempenho-funcionarios':'pessoas','horas-producao':'pessoas','painel-financeiro':'gestao','despesas-reembolsos':'gestao','olv-fiscal':'gestao'};
 const APP_CLIENTS={'reparos-claro':'Claro',vtal:'V.Tal'};
-const APP_SEARCH_ALIASES={expedicao:'Nokia Claro romaneios caixas pesagem','desempenho-funcionarios':'Claro Nokia','horas-producao':'horas extras produção pagamentos bônus'};
+const APP_SEARCH_ALIASES={'cotacoes-lpu-nokia':'TIM CSS PN preços Part Number Nokia',expedicao:'Nokia Claro romaneios caixas pesagem','desempenho-funcionarios':'Claro Nokia','horas-producao':'horas extras produção pagamentos bônus'};
 const RETIRED_APP_KEYS=new Set(['painel-executivo-nokia']);
 const INSTALLABLE_APP_KEYS=new Set(Object.keys(APP_INSTALLERS));
 let activeAppGroup='operacao';

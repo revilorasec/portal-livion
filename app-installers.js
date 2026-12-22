@@ -1,5 +1,6 @@
 // Individual app identities shared by the Portal and installer.
 const APP_INSTALLERS={
+  'cotacoes-lpu-nokia':{name:'Cotações LPU Nokia',short:'LPU Nokia',manifest:'./manifest-cotacoes-lpu-nokia.webmanifest',key:'cotacoes-lpu-nokia',icon:'./assets/app-icons/cotacoes-lpu-nokia-192.png',touch:'./assets/app-icons/cotacoes-lpu-nokia-192.png'},
   'olv-fiscal':{name:'OLV Fiscal RHCS',short:'OLV Fiscal RHCS',manifest:'./manifest-olv-fiscal.webmanifest',key:'olv-fiscal',icon:'./assets/app-icons/olv-fiscal-192.png',touch:'./assets/app-icons/olv-fiscal-192.png'},
   expedicao:{name:'Expedição e Romaneios',short:'Expedição Livion',manifest:'./manifest-expedicao.webmanifest',key:'expedicao',icon:'./assets/app-icons/expedicao-192.png',touch:'./assets/app-icons/expedicao-180.png'},
   'desempenho-funcionarios':{name:'Desempenho Técnico',short:'Desempenho Livion',manifest:'./manifest-desempenho-funcionarios.webmanifest',key:'desempenho-funcionarios',icon:'./assets/app-icons/desempenho-funcionarios-192.png',touch:'./assets/app-icons/desempenho-funcionarios-180.png'},

@@ -1,0 +1,32 @@
+{
+  "id": "./pwa/cotacoes-lpu-nokia",
+  "name": "Cotações LPU Nokia · Livion",
+  "short_name": "LPU Nokia",
+  "description": "Cotações de peças da TIM para a Nokia.",
+  "lang": "pt-BR",
+  "start_url": "./?app=cotacoes-lpu-nokia",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#194682",
+  "icons": [
+    {
+      "src": "./assets/app-icons/cotacoes-lpu-nokia-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/app-icons/cotacoes-lpu-nokia-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
