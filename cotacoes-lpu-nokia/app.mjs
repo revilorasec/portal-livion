@@ -13,7 +13,7 @@ const tabs={all:'Todos',send:'Cotações',maker:'Fabricantes',result:'Resultados
 const icon = t => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[t]}"/></svg>`;
 $('tabs').innerHTML=Object.entries(tabs).map(([t,label])=>`<button data-tab="${t}">${icon(t)}${label}</button>`).join('');
 let rows=[],rights={},path=[],tab='all',limit=40,editing=null,dirty=false,saving=false,reading=0;
-let photos={},accessLoaded=false,requestId,groups=[],page=0;
+let photos={},accessChanged=false,requestId,groups=[],page=0;
 const num = r=>String(r.id).padStart(8,'0');
 const tag = r=>`<span class="pill ${r.approved == null ? '' : r.approved?'won':'lost'}">${resultLabel(r)}</span>`;
 const label = (i,name)=>tab==='send' && i===1 ? dateLabel(name) : name;
@@ -161,34 +161,31 @@ document.addEventListener('click',e=>{
 function field(id,label,value,props='') {
   return `<label>${label}<input id="${id}" value="${esc(value)}" ${props} ${rights.edit?'':'readonly'}></label>`;
 }
-function openEditor(row=null, copy=null) {
-  if (!copy) {
-    history.replaceState(state(),'');
-    history.pushState({...state(),sheet:true},'');
-  } else clearSheet();
+function openEditor(row=null) {
+  history.replaceState(state(),'');
+  history.pushState({...state(),sheet:true},'');
   const r=row||{};
-  editing=row; requestId=crypto.randomUUID(); accessLoaded=false;
-  $('title').textContent=row?'Cotação #'+num(row):'Nova cotação';
+  editing=row; requestId=crypto.randomUUID(); accessChanged=false;
+  $('title').textContent=row ? (r.css?'CSS '+r.css:'Cotação #'+num(row)) : 'Nova cotação';
   $('message').textContent='';
-  $('again').hidden=!rights.edit || !row;
   $('save').hidden=!rights.edit;
   $('fields').innerHTML=`
+    ${rights.access?'<section id="credentials" aria-label="Acesso ao eSMART"></section>':''}
     <h3>Identificação</h3>
     <div class="grid">
       ${field('css','CSS · Nº da cotação Nokia',r.css,'maxlength="64" '+(!row||r.css?'required':'placeholder="Sem CSS no histórico"'))}
       ${field('due','Data limite',r.due,'type="date"')}
-      ${field('pn','Part Number',r.pn||copy?.pn,'required maxlength="120" list="numbers"')}
-      ${field('maker','Fabricante',r.maker||copy?.maker,'required maxlength="180" list="makers"')}
+      ${field('pn','Part Number',r.pn,'required maxlength="120" list="numbers"')}
+      ${field('maker','Fabricante',r.maker,'required maxlength="180" list="makers"')}
       <datalist id="makers">${options('maker')}</datalist><datalist id="numbers">${options('pn')}</datalist>
     </div>
-    ${field('description','Descrição',r.description||copy?.description,'required maxlength="500"')}
+    ${field('description','Descrição',r.description,'required maxlength="500"')}
     <div id="previous"></div>
-    ${rights.access?`<div id="credentials"><button type="button" class="lpu-secondary" id="showAccess">${row?'Consultar':'Informar'} link e senha da Nokia</button></div>`:''}
     <h3>Fotos da peça</h3>
     <div class="grid gallery">${views.map(v=>`<section id="${v}"></section>`).join('')}</div>
     <h3>Precificação</h3>
     <div class="grid">
-      ${field('tim','Valor TIM (R$)',moneyInput(r.tim??copy?.tim),'inputmode="decimal" placeholder="Valor praticado"')}
+      ${field('tim','Valor TIM (R$)',moneyInput(r.tim),'inputmode="decimal" placeholder="Valor praticado"')}
       ${field('discount','Diminuir do valor TIM (R$)',moneyInput(r.discount),'inputmode="decimal" placeholder="0,00"')}
     </div>
     <div class="total">Valor RH para Nokia <strong id="price"></strong></div>
@@ -203,14 +200,13 @@ function openEditor(row=null, copy=null) {
     photos[v]=r.photos?.includes(v)?{mode:'keep',id:r.id}:{mode:'empty'};
     drawView(v);
   }
-  if (rights.access) $('showAccess').onclick=showAccess;
+  if (rights.access) loadAccess();
   $('pn').oninput=historyList;
   $('tim').oninput=$('discount').oninput=price;
   $('sent').onchange=()=>{ if ($('sent').value==='no') $('approved').value=''; syncStatus(); };
   historyList(); price(); syncStatus();
   $('sheet').showModal(); $('fields').scrollTop=0;
   hydrate();
-  if (copy) { dirty=true; $('css').focus(); }
 }
 function syncStatus() {
   const sent=$('sent').value==='yes';
@@ -237,7 +233,6 @@ function historyList() {
     ${list.map(r=>`<section><div><strong>CSS ${esc(r.css||'—')}</strong> · ${dateLabel(r.due)}<small>Nokia ${brl(r.price)} · TIM ${brl(r.tim)}</small></div>
       ${tag(r)}${rights.edit && !editing?`<button class="lpu-secondary" type="button" data-use="${r.id}">Usar dados</button>`:''}</section>`).join('')}`:'';
 }
-$('again').onclick=()=>{ if (cancel()) openEditor(null,editing); };
 function drawView(v) {
   const p=photos[v];
   const preview=p.url?`<button class="thumb" type="button" data-zoom><img src="${p.url}" alt="${v}"></button>`:
@@ -283,30 +278,69 @@ $('fields').addEventListener('change',async e=>{
   } catch(err) { if (el.isConnected) $('message').textContent=err.message; }
   finally { reading--; $('save').disabled=!!reading||saving; el.value=''; }
 });
-async function showAccess() {
-  const btn=$('showAccess');
-  btn.disabled=true;
+async function copyPassword() {
+  const input=$('password'), button=$('copyPassword'), feedback=$('copyStatus');
+  const value=input.value;
+  if (!value) return;
   try {
-    const data=editing?await api('access',{id:editing.id}):{};
-    if (!btn.isConnected) return;
-    $('credentials').innerHTML=`${field('url','Link de acesso',data.url,'type="url" maxlength="2048"')}
-      <div class="grid">${field('label','Texto do link',data.label,'maxlength="256"')}
-      ${field('password','Senha',data.password,'type="password" autocomplete="new-password" maxlength="256"')}</div>
-      <button type="button" id="unmask">Mostrar senha</button> <a id="visit" target="_blank" rel="noopener noreferrer" hidden>Abrir cotação ↗</a>`;
-    accessLoaded=true;
-    $('unmask').onclick=()=>{
-      const reveal=$('password').type==='password';
-      $('password').type=reveal?'text':'password';
-      $('unmask').textContent=reveal?'Ocultar senha':'Mostrar senha';
-    };
-    $('url').oninput=()=>{
-      const value=$('url').value.trim();
-      const ok=/^https?:\/\//i.test(value) && URL.canParse(value);
-      $('url').setCustomValidity(value && !ok?'Informe um link HTTP ou HTTPS.':'');
-      $('visit').hidden=!ok; $('visit').href=ok?value:'';
-    };
-    $('url').oninput();
-  } catch(e) { if (btn.isConnected) { btn.disabled=false; $('message').textContent=e.message; } }
+    await navigator.clipboard.writeText(value);
+    if (!input.isConnected || value!==input.value) return;
+    button.textContent='Copiada ✓';
+    setTimeout(()=>{button.textContent='Copiar senha';},2000);
+  } catch {
+    if (!input.isConnected || value!==input.value) return;
+    input.focus();
+    input.select();
+    feedback.textContent='Senha selecionada. Use Copiar ou Ctrl+C.';
+  }
+}
+async function loadAccess() {
+  const box=$('credentials');
+  box.textContent='Carregando acesso ao eSMART…';
+  let data;
+  try {
+    data=editing ? await api('access',{id:editing.id}) : {};
+  } catch {
+    if (!box.isConnected) return;
+    box.innerHTML='Não foi possível carregar o acesso. <button type="button">Tentar novamente</button>';
+    box.querySelector('button').onclick=loadAccess;
+    return;
+  }
+  if (!box.isConnected) return;
+  box.innerHTML=`
+    <div class="access-row">
+      ${field('password','Senha do eSMART','','type="text" maxlength="256" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Sem senha"')}
+      <button type="button" id="copyPassword" aria-live="polite">Copiar senha</button>
+      <a id="visit" class="lpu-secondary" target="_blank" rel="noopener noreferrer" hidden>Abrir eSMART ↗</a>
+    </div>
+    <small id="copyStatus" role="status"></small>
+    <details id="linkFields">
+      <summary>${rights.edit?'Editar link':'Ver link'}</summary>
+      ${field('url','Link de acesso','','type="url" maxlength="2048" autocapitalize="none" spellcheck="false"')}
+      ${field('label','Texto do link',data.label,'maxlength="256"')}
+    </details>`;
+  const password=$('password'), url=$('url'), visit=$('visit');
+  password.value=data.password||'';
+  url.value=data.url||'';
+  $('copyPassword').onclick=copyPassword;
+  password.oninput=()=>{
+    $('copyPassword').disabled=!password.value;
+    $('copyPassword').textContent='Copiar senha';
+    $('copyStatus').textContent='';
+  };
+  url.oninput=()=>{
+    const value=url.value.trim();
+    const ok=/^https?:\/\//i.test(value) && URL.canParse(value);
+    url.setCustomValidity(value && !ok?'Informe um link HTTP ou HTTPS.':'');
+    visit.hidden=!ok;
+    if (ok) visit.href=value;
+    else visit.removeAttribute('href');
+  };
+  url.oninvalid=()=>{ $('linkFields').open=true; };
+  password.oninput();
+  url.oninput();
+  $('linkFields').open=rights.edit && visit.hidden;
+  box.oninput=()=>{accessChanged=true;};
 }
 $('editor').oninput=()=>{dirty=true;};
 $('editor').onsubmit=async e=>{
@@ -319,7 +353,7 @@ $('editor').onsubmit=async e=>{
   record.discount=cents($('discount').value)??0;
   record.sent=$('sent').value==='yes';
   record.approved=$('approved').value===''?null:$('approved').value==='yes';
-  if (accessLoaded) record.access_data={url:$('url').value,password:$('password').value,label:$('label').value};
+  if (accessChanged && rights.access) record.access_data={url:$('url').value,password:$('password').value,label:$('label').value};
   const form=new FormData();
   for (const [view,p] of Object.entries(photos)) {
     record.photos[view]=p.mode;
@@ -329,7 +363,7 @@ $('editor').onsubmit=async e=>{
   form.append('record',JSON.stringify(record));
   saving=true;
   $('fields').inert=true;
-  $('save').disabled=$('again').disabled=$('back').disabled=true;
+  $('save').disabled=$('back').disabled=true;
   $('message').textContent='Salvando cotação e fotos…';
   try {
     const updated=await api('save',form);
@@ -342,7 +376,7 @@ $('editor').onsubmit=async e=>{
   finally {
     saving=false;
     $('fields').inert=false;
-    $('save').disabled=$('again').disabled=$('back').disabled=false;
+    $('save').disabled=$('back').disabled=false;
   }
 };
 load();
