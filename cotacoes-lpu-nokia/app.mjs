@@ -1,4 +1,4 @@
-import {api, hydrate, resetPhotos, retry, prepareImage} from './client.mjs?v=1';
+import {api, hydrate, resetPhotos, retry, prepareImage} from './client.mjs?v=2';
 import {views, brl, cents, dateLabel, resultLabel, related, urgency, key, groupBy, filterRows, byDate, outcomes} from './domain.mjs?v=3';
 import {initFilters, readFilters, restoreFilters, refreshChoices, showActive} from './filters.mjs?v=3';
 const $ = id => document.getElementById(id);

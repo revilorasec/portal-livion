@@ -1,15 +1,16 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import {centralGraph, mediaStore} from './drive.mjs';
 import { portalContext } from '../_shared/portal-context.ts';
 import { APP, check, permissions, views, validId, normalize, photoType } from './policy.mjs';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   { auth: { persistSession: false } });
-const bucket = db.storage.from('lpu-nokia');
+const media = mediaStore(db,centralGraph((name:string)=>Deno.env.get(name)));
 const fields = 'id,css,due,pn,description,maker,photos,tim,discount,price,sent,approved,notes,revision';
 const origins = ['https://portal.livionsolutions.com.br', 'https://revilorasec.github.io'];
 const status: Record<string,number> = {
   UNAUTHENTICATED:401, FORBIDDEN:403, AUTH_UNAVAILABLE:503, INVALID:400,
-  PHOTO:400, CONFLICT:409, NOT_FOUND:404, SERVER_ERROR:500
+  PHOTO:400, DRIVE:503, CONFLICT:409, NOT_FOUND:404, SERVER_ERROR:500
 };
 const table = () => db.from('lpu_nokia');
 function unwrap(result:any) {
@@ -43,28 +44,26 @@ async function save(request:Request, rights:any, actor:string) {
   const reuse = raw.reuse ? await one(raw.reuse) : null;
   if (reuse) check(reuse.pn.trim().toUpperCase() === values.pn.toUpperCase());
   const photos:Record<string,string> = {};
-  const staged:string[] = [];
+  const files=[];
+  for (const view of views) {
+    const file = form.get(view);
+    const mode = raw.photos?.[view];
+    if (file instanceof File) {
+      check(file.size > 0 && file.size <= 3000000,'PHOTO');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      photoType(bytes);
+      files.push({view,bytes});
+    } else if (mode === 'keep' || mode === 'reuse') {
+      const path = (mode === 'keep' ? old : reuse)?.photos[view];
+      check(path,'CONFLICT');
+      photos[view] = path;
+    } else check(mode === 'empty');
+  }
   try {
-    for (const view of views) {
-      const file = form.get(view);
-      const mode = raw.photos?.[view];
-      if (file instanceof File) {
-        check(file.size > 0 && file.size <= 3000000, 'PHOTO');
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const contentType = photoType(bytes);
-        const path = 'uploads/' + crypto.randomUUID() + '.' + contentType.split('/')[1];
-        unwrap(await bucket.upload(path,bytes,{contentType,upsert:false}));
-        photos[view] = path;
-        staged.push(path);
-      } else if (mode === 'keep' || mode === 'reuse') {
-        const path = (mode === 'keep' ? old : reuse)?.photos[view];
-        check(path,'CONFLICT');
-        photos[view] = path;
-      } else check(mode === 'empty');
-    }
-  } catch (err) {
-    if (staged.length) await bucket.remove(staged);
-    throw err;
+    Object.assign(photos,await media.upload(files,values.css,old?.id,raw.request));
+  } catch (error) {
+    if (error instanceof Error && ['CONFLICT','PHOTO'].includes(error.message)) throw error;
+    throw new Error('DRIVE');
   }
   const payload = {...values, photos, request_id:raw.request, updated_by:actor};
   const query = old ? table().update(payload).eq('id',old.id).eq('revision',old.revision) : table().insert(payload);
@@ -73,7 +72,6 @@ async function save(request:Request, rights:any, actor:string) {
     // A response may be lost after commit. Never delete an object on an uncertain write.
     const confirmed = unwrap(await table().select(fields).eq('request_id',raw.request).maybeSingle());
     if (confirmed) return summary(confirmed);
-    if (!result.error && staged.length) await bucket.remove(staged);
     unwrap(result);
     throw new Error('CONFLICT');
   }
@@ -120,9 +118,8 @@ Deno.serve(async request => {
         const items = unwrap(await table().select('id,photos').in('id',ids.map(validId)));
         const refs = items.flatMap((r:any) => views.filter(v=>r.photos[v]).map(view=>({id:r.id,view,path:r.photos[view]})));
         if (!refs.length) return json([]);
-        const paths = [...new Set<string>(refs.map((x:any)=>x.path))];
-        const signed = unwrap(await bucket.createSignedUrls(paths,180));
-        return json(refs.map((x:any)=>({id:x.id,view:x.view,url:signed.find((p:any)=>p.path===x.path)?.signedUrl})));
+        try { return json(await media.links(refs)); }
+        catch { throw new Error('DRIVE'); }
       }
     }
     return json({error:'NOT_FOUND'},404);

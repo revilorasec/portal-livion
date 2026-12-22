@@ -21,6 +21,8 @@ export function centralCloud({env,rest,rpc,fetcher=fetch,now=()=>Date.now()}){
  async function patchJob(id,patch){return firstUpdate('expedicao_cloud_jobs?id=eq.'+enc(id),{...patch,updated_at:new Date(now()).toISOString()});}
  async function firstUpdate(path,body){return (await rest(path,{method:'PATCH',body:JSON.stringify(body)}))[0]||null;}
  return {
+  // Server-side drive consumers share the central OAuth renewal and never persist access tokens.
+  async withDrive(run){return run(await getToken());},
   async status(client,admin){const [c,s]=await Promise.all([connection(),settings(client)]);return {central:true,connected:c?.state==='ACTIVE',ready:c?.state==='ACTIVE'&&Boolean(s),...(admin?{owner:OWNER,settings:s?{client,folder:s.folder,revision:s.revision}:null}:{})};},
   async connect(actor){need(actor===OWNER,'A conexão central deve ser autorizada pela conta '+OWNER+'.',403);const c=await connection();need(c?.client_id,'A integração central Microsoft aguarda ativação pelo administrador.',503);const data=await oauth('devicecode',{client_id:c.client_id,scope:SCOPE});need(data.ok&&data.value.device_code,'Não foi possível iniciar a conexão central Microsoft.',503);
    const uri=new URL(data.value.verification_uri);need(uri.protocol==='https:'&&['microsoft.com','www.microsoft.com','login.microsoft.com','login.microsoftonline.com'].includes(uri.hostname),'A Microsoft retornou um endereço de conexão inválido.',503);
