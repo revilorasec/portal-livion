@@ -193,3 +193,31 @@ body:has(#painelArquivoFiscal[open]){overflow:hidden}
 #usuarioMenuOpcoes button.usuario-sair {background:#f1f4f8;color:#364e65;border:1px solid #d8e1ea;font-weight:600}
 #usuarioMenuOpcoes button.usuario-sair:hover {background:#e3ebf3;color:#1a415f}
 }
+
+/* OLV web follows the Portal preference. Keep print styles independent. */
+@media screen {
+  .login-caixa {max-width:calc(100% - 28px);padding:24px}
+  .login-caixa [data-livion-toggle] {float:right;margin-left:6px}
+  .login-caixa h1 {font-size:clamp(20px, 5vw, 25px);line-height:44px}
+  .login-caixa p {clear:both;line-height:1.5;margin-top:10px}
+  .login-caixa a.btn {display:block;text-align:center;min-height:44px;padding:12px}
+  html[data-livion-theme=dark] body {
+    --amarelo:var(--lv-sub-ink);
+    --amarelo-claro:var(--lv-sub);
+  }
+  html[data-livion-theme=dark] :is(#painelArquivoFiscal,#portalDownloadStatus) {
+    background:var(--lv-panel);color:var(--lv-ink);border-color:var(--lv-line);
+  }
+  html[data-livion-theme=dark] body .badge.b-autorizada {
+    background:var(--verde-claro)!important;color:var(--verde)!important;
+  }
+  html[data-livion-theme=dark] body .badge:is(.b-cancelada,.b-rejeitada,.b-denegada) {
+    background:var(--vermelho-claro)!important;color:var(--vermelho)!important;
+  }
+  html[data-livion-theme=dark] body .badge:is(.b-pendente,.b-outra) {
+    background:var(--amarelo-claro)!important;color:var(--amarelo)!important;
+  }
+  html[data-livion-theme=dark] body .badge.b-rascunho {
+    background:var(--azul-claro)!important;color:var(--azul)!important;
+  }
+}

@@ -9,12 +9,14 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../assets/app-icons/olv-fiscal-16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/app-icons/olv-fiscal-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/app-icons/olv-fiscal-180.png">
+<script src="../livion-appearance.js?v=3" data-app="fiscal"></script>
 <link rel="stylesheet" href="./windows/desktop.css?v=0.2.0-hml">
-<link rel="stylesheet" href="./portal.css?v=0.3.13">
+<link rel="stylesheet" href="./portal.css?v=0.3.16-theme1">
+<link rel="stylesheet" href="../livion-appearance.css?v=4">
 </head>
 <body>
 <div class="login-fundo" id="telaLogin" style="display:none">
-  <div class="login-caixa"><h1>OLV Fiscal RHCS</h1><p>Entre com sua conta Microsoft pelo Portal Livion.</p><p><a class="btn" href="../?app=olv-fiscal" target="_top">Abrir pelo Portal</a></p><div id="loginErro" class="login-erro"></div></div></div>
+  <div class="login-caixa"><button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button><h1>OLV Fiscal RHCS</h1><p>Entre com sua conta Microsoft pelo Portal Livion.</p><p><a class="btn" href="../?app=olv-fiscal" target="_top">Abrir pelo Portal</a></p><div id="loginErro" class="login-erro"></div></div></div>
 <div class="app" id="appPrincipal" style="display:none">
   <div class="barra-menu-fiscal"><button type="button" id="abrirMenuFiscal" aria-controls="painelMenuFiscal" aria-expanded="false"><span aria-hidden="true">☰</span> Menu</button><strong>OLV Fiscal</strong></div>
   <dialog id="painelMenuFiscal" aria-labelledby="tituloMenuFiscal"><header><strong id="tituloMenuFiscal">Menu OLV Fiscal</strong><button type="button" id="fecharMenuFiscal" aria-label="Fechar menu"><span aria-hidden="true">×</span> Fechar</button></header></dialog>
@@ -22,6 +24,7 @@
     <div class="logo"><img class="logo-horizontal" src="./assets/logo-horizontal.png" alt="OLV Fiscal"><img class="logo-simbolo" src="./assets/simbolo-olv.png" alt="OLV Fiscal"></div>
     <div class="versao-sidebar txt" id="appVersaoSidebar">Versão —</div>
     <div class="empresa-box">
+      <button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button>
       <select id="selEmpresa" onchange="trocarEmpresa()"></select>
     </div>
     <div class="menu">
