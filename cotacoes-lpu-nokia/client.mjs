@@ -5,6 +5,7 @@ const feedback = {
   CONFLICT:'O registro foi atualizado por outra pessoa. Confira os dados na lista antes de salvar novamente.',
   INVALID:'Confira os campos e o valor do desconto.',
   PHOTO:'Use uma foto JPEG, PNG ou WebP de até 3 MB.',
+  DRIVE:'Não foi possível conferir as fotos no OneDrive. Tente novamente em instantes.',
   NOT_FOUND:'Cotação não encontrada. Atualize a lista.'
 };
 async function token(force) {
@@ -44,7 +45,7 @@ export async function api(path,body,force=false) {
   return data;
 }
 
-// Request only visible thumbnails. Signed URLs expire in three minutes and stay in memory.
+// Request only visible photos. Temporary OneDrive URLs stay in memory.
 const queue = new Set(), cache = new Map();
 let timer;
 function schedule(img) {
@@ -82,7 +83,11 @@ export function hydrate() {
   document.querySelectorAll('img[data-photo]:not([src])').forEach(img=>observer.observe(img));
 }
 export function resetPhotos() { cache.clear(); queue.clear(); }
-export function retry(img) { cache.delete(img.dataset.photo); schedule(img); }
+export function retry(img) {
+  cache.delete(img.dataset.photo);
+  img.alt='Carregando…';
+  schedule(img);
+}
 
 export async function prepareImage(file) {
   if (!file || !file.type.startsWith('image/') || file.size>30000000) throw new Error(feedback.PHOTO);
