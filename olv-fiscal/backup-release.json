@@ -1,7 +1,7 @@
 {
   "format": "OLV-RHCS-SOURCE",
-  "version": "0.3.13",
-  "createdAt": "2026-12-15",
+  "version": "0.3.16",
+  "createdAt": "2026-12-22",
   "files": [
     {
       "path": "lib/portal-registry.mjs",
@@ -80,8 +80,8 @@
     },
     {
       "path": "olv-fiscal/desktop-portal.js",
-      "bytes": 267438,
-      "sha256": "650ec0f469876aa160e2615b0980e2a98236ef2129c81039e4ca1c7bf06f417e"
+      "bytes": 268006,
+      "sha256": "18088b0909988fa17775af767faa1b740744ca804b9343f5e7cfd340525a5b9c"
     },
     {
       "path": "olv-fiscal/domain.mjs",
@@ -180,8 +180,8 @@
     },
     {
       "path": "olv-fiscal/index.html",
-      "bytes": 7778,
-      "sha256": "76344cd4658d61275d110596b5720bc0642aa4ab36948d5b55b94373a38f710b"
+      "bytes": 7813,
+      "sha256": "616e9f48a46dc565103d77a5e38c8e137bc0f09e21014b11b84f88fe410a5987"
     },
     {
       "path": "olv-fiscal/menu-mobile.js",
@@ -290,8 +290,8 @@
     },
     {
       "path": "olv-fiscal/romaneio-ui.js",
-      "bytes": 635,
-      "sha256": "e6c502c6db07c1d0c72d1abd7866fafee4e0feadcf7ff0baaffa4b426674be0a"
+      "bytes": 4996,
+      "sha256": "3c1aa87c2cc9b4c34dfea6f03f0c47e416c26412e6465657d9018c5573eb6b17"
     },
     {
       "path": "olv-fiscal/romaneio-workbook.mjs",

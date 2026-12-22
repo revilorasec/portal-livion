@@ -2303,13 +2303,15 @@ async function pgDevolucao(){
     return;
   }
   dev={};
-  $('#pagina').innerHTML=`<div class="topo"><div><h1>Nova nota de devolucao</h1><p>Escolha como deseja iniciar a nota. Nenhuma nota e transmitida automaticamente.</p></div></div><div class="painel"><div class="modal-corpo"><div class="secao"><h4>Próxima NF-e</h4><div id="devProximaNota" class="vazio">Carregando...</div></div><div class="secao"><h4>Como deseja preencher a nota?</h4><div class="acoes" style="justify-content:flex-start"><button class="btn" onclick="devIniciarManual()">Preencher manualmente</button><button class="btn btn-claro" onclick="devImportarRomaneio()">Importar romaneio</button></div></div></div></div>`;
+  $('#pagina').innerHTML=`<div class="topo"><div><h1>Nova nota de devolução</h1><p>Escolha como deseja iniciar a nota. Nenhuma nota é transmitida automaticamente.</p></div></div><div class="painel"><div class="modal-corpo"><div class="secao"><h4>Próxima NF-e</h4><div id="devProximaNota" class="vazio">Carregando...</div></div><div class="secao"><h4>Como deseja preencher a nota?</h4><div class="acoes" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn" onclick="devIniciarManual()">Preencher manualmente</button><button class="btn btn-claro" onclick="devImportarRomaneio()">Importar romaneio</button><button class="btn btn-claro" onclick="devImportarOneDrive()">Importar do OneDrive</button></div></div></div></div>`;
   try{
     const p = await api('/api/devolucao/proxima?empresa='+empresaAtual);
+    if(!$('#devProximaNota'))return;
     $('#devProximaNota').className = '';
     $('#devProximaNota').innerHTML = `<div class="cards"><div class="card ${p.alerta?'alerta-atencao':''}"><div class="num">${esc(p.proxima_nfe)} / série ${esc(p.serie)}</div><div class="desc">Sugestão local da próxima NF-e — editável na conferência final</div></div></div>${p.alerta?`<div class="aviso-leitura">${esc(p.alerta.mensagem)}</div>`:''}`;
     if(p.perfil_retorno) $('#devProximaNota').insertAdjacentHTML('beforeend','<div class="aviso-leitura"><b>Retorno de conserto da LIVION:</b> CRT 3, ICMS suspenso (CST 50), IPI 53, PIS/COFINS 49 e sem pagamento. Informe a chave da nota de origem. Vendas continuam no ERP.</div>');
   }catch(e){
+    if(!$('#devProximaNota'))return;
     $('#devProximaNota').className = 'aviso-leitura';
     $('#devProximaNota').textContent = 'Não foi possível carregar a próxima NF-e: '+e.message;
   }
@@ -2445,13 +2447,16 @@ async function devAnalisarRomaneio(){
   const f=dev.arquivoSelecionado||($('#romArquivo')&&$('#romArquivo').files[0]);
   if(!f){alert('Selecione o arquivo do romaneio.');return;}
   dev.arquivoSelecionado=f;dev.analisandoRomaneio=true;
-  const fd=new FormData();fd.append('arquivo',f);
+  const state=dev,fd=new FormData();
+  if(state.oneDrive)fd.append('onedrive',JSON.stringify(state.oneDrive));
+  else fd.append('arquivo',f);
   if(dev.mapeamentoRomaneio) fd.append('mapeamento',JSON.stringify(dev.mapeamentoRomaneio));
-  const botao=$('#romConfirmarColunas')||$('#romAnalisar');
+  const botao=$('#romConfirmarColunas')||$('#romAnalisar')||$('#romDriveAtualizar');
   const textoBotao=botao?botao.textContent:'';
   if(botao){botao.disabled=true;botao.textContent='Analisando romaneio...';}
   try{
     const resp=await requisicaoComPrazo('/api/romaneio/analisar?empresa='+encodeURIComponent(empresaAtual),{method:'POST',body:fd},90000);
+    if(state!==dev||(botao&&!botao.isConnected))return;
     if(resp.status===422){
       const r=await resp.json();
       if(r.mapeamento){devMostrarColunasRomaneio(r.mapeamento);return;}
@@ -2460,14 +2465,18 @@ async function devAnalisarRomaneio(){
     const r=await respostaApi(resp);
     dev.linhaRomaneio=r.resumo.linha_cabecalho;
     devMostraResultadoRomaneio(r);
-  }catch(e){alert('Erro ao analisar romaneio: '+e.message);}
-  finally{dev.analisandoRomaneio=false;if(botao&&botao.isConnected){botao.disabled=false;botao.textContent=textoBotao;}}
+  }catch(e){
+    if(state!==dev||(botao&&!botao.isConnected))return;
+    if(state.oneDrive&&$('#romDriveStatus'))throw e;
+    alert('Erro ao analisar romaneio: '+e.message);
+  }
+  finally{state.analisandoRomaneio=false;if(botao&&botao.isConnected){botao.disabled=false;botao.textContent=textoBotao;}}
 }
 function devMostrarColunasRomaneio(m){
   dev.propostaColunas=m;
   const campos=[['nf','NF de origem *','Selecione a nota do cliente'],['part_number','Part Number / PN *','Selecione o PN'],['quantidade','Quantidade','Uma peça por linha'],['caixa','Caixa / volume','Não utilizar'],['status_peca','Status da peça','Não utilizar']];
   const escolhas=campos.map(([campo,rotulo,vazio])=>`<div class="campo"><label for="romCol_${campo}">${rotulo}</label><select id="romCol_${campo}"><option value="">${vazio}</option>${m.colunas.map(c=>`<option value="${c.numero}" ${m.campos[campo]===c.numero?'selected':''}>${esc(c.letra+' — '+(c.titulo||'Sem título')+(c.exemplo?' (ex.: '+c.exemplo.slice(0,70)+')':''))}</option>`).join('')}</select></div>`).join('');
-  $('#pagina').innerHTML=`<div class="topo"><div><h1>Confira as colunas do romaneio</h1><p>${esc(dev.arquivoSelecionado.name)}</p></div></div><div class="painel"><div class="modal-corpo"><p>Indique quais colunas contêm a nota de origem e o Part Number. Se houver uma coluna de quantidade, selecione-a. Sem essa coluna, cada linha representa uma peça.</p><div class="info-grid"><div class="campo"><label for="romLinhaCabecalho">Linha dos cabeçalhos</label><input type="number" id="romLinhaCabecalho" min="1" max="${m.total_linhas}" value="${m.linha_cabecalho}"></div><div class="campo"><label>&nbsp;</label><button class="btn btn-claro" onclick="devReverColunasRomaneio()">Ler esta linha</button></div></div><div class="info-grid" style="margin-top:16px">${escolhas}</div><p style="font-size:12px">A nota de origem é a nota recebida do cliente. A seleção vale para este arquivo e não altera a planilha.</p></div><div class="acoes"><button class="btn btn-claro" onclick="devImportarRomaneio()">Trocar arquivo</button><button class="btn" id="romConfirmarColunas" onclick="devConfirmarColunasRomaneio()">Confirmar colunas e analisar</button></div></div>`;
+  $('#pagina').innerHTML=`<div class="topo"><div><h1>Confira as colunas do romaneio</h1><p>${esc(dev.arquivoSelecionado.name)}</p></div></div><div class="painel"><div class="modal-corpo"><p>Indique quais colunas contêm a nota de origem e o Part Number. Se houver uma coluna de quantidade, selecione-a. Sem essa coluna, cada linha representa uma peça.</p><div class="info-grid"><div class="campo"><label for="romLinhaCabecalho">Linha dos cabeçalhos</label><input type="number" id="romLinhaCabecalho" min="1" max="${m.total_linhas}" value="${m.linha_cabecalho}"></div><div class="campo"><label>&nbsp;</label><button class="btn btn-claro" onclick="devReverColunasRomaneio()">Ler esta linha</button></div></div><div class="info-grid" style="margin-top:16px">${escolhas}</div><p style="font-size:12px">A nota de origem é a nota recebida do cliente. A seleção vale para este arquivo e não altera a planilha.</p></div><div class="acoes"><button class="btn btn-claro" onclick="${dev.oneDrive?'devImportarOneDrive()':'devImportarRomaneio()'}">Trocar arquivo</button><button class="btn" id="romConfirmarColunas" onclick="devConfirmarColunasRomaneio()">Confirmar colunas e analisar</button></div></div>`;
 }
 async function devReverColunasRomaneio(){
   const el=$('#romLinhaCabecalho');
@@ -2504,7 +2513,7 @@ function devMostraResultadoRomaneio(r){
   const reservaTemporaria='<div class="aviso-leitura">As peças ficarão temporariamente reservadas até salvar o rascunho ou cancelar.</div>';
   const revisao=e.requer_revisao?`<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input id="romRevisaoSaldo" type="checkbox" onchange="document.getElementById('btnCriarRascunhoRomaneio').disabled=!this.checked"><span>Revisei as notas sem saldo e quero continuar somente com as notas que possuem saldo.</span></label>`:'';
   const botao=r.pode_criar?`<button id="btnCriarRascunhoRomaneio" class="btn" data-token="${esc(r.token)}" onclick="devCriarRascunhoRomaneio(this,${r.duplicado?'true':'false'})" ${e.requer_revisao?'disabled':''}>Próximo</button>`:'<button class="btn" disabled>Próximo</button>';
-  $('#pagina').innerHTML=`<div class="topo"><div><h1>Resultado da importacao</h1><p>Passo 1 de 3 — Confira o romaneio importado</p></div></div><div class="painel"><div class="modal-corpo"><div class="info-grid"><div class="info-item"><div class="k">Arquivo</div><div class="v">${esc(r.arquivo)}</div></div><div class="info-item"><div class="k">Notas de origem</div><div class="v">${x.notas.length}</div></div><div class="info-item"><div class="k">Pecas</div><div class="v">${x.total_pecas}</div></div><div class="info-item"><div class="k">Volumes</div><div class="v">${x.volumes}</div></div><div class="info-item"><div class="k">Peso bruto</div><div class="v">${x.peso} kg</div></div></div><div class="secao"><h4>Notas encontradas</h4><table><thead><tr><th>NF de origem</th><th>Status</th><th class="dir">Pecas</th><th>Part Numbers</th><th>Saldo calculado</th><th>Situacao</th></tr></thead><tbody>${linhas}</tbody></table></div>${avisos.length?`<div class="aviso-leitura">${avisos.map(esc).join('<br>')}</div>`:''}${e.criticos.length?`<div class="aviso-leitura" style="border-color:#fecaca;background:#fef2f2;color:#b91c1c"><b>Pendencias que impedem criar o rascunho</b><br>${e.criticos.map(esc).join('<br>')}</div>`:''}${r.duplicado?`<div class="aviso-leitura"><b>Este romaneio ja foi importado.</b><br>Data: ${esc(r.duplicado.data)} | Usuario: ${esc(r.duplicado.usuario)} | Status: ${esc(r.duplicado.status)}</div>`:''}${reservaTemporaria}${revisao}</div><div class="acoes"><button class="btn btn-claro" onclick="devImportarRomaneio()">Trocar arquivo</button><button class="btn btn-claro" onclick="devReverColunasRomaneio()">Conferir colunas</button><button class="btn btn-claro" onclick="pgDevolucao()">Cancelar</button>${botao}</div></div>`;
+  $('#pagina').innerHTML=`<div class="topo"><div><h1>Resultado da importacao</h1><p>Passo 1 de 3 — Confira o romaneio importado</p></div></div><div class="painel"><div class="modal-corpo"><div class="info-grid"><div class="info-item"><div class="k">Arquivo</div><div class="v">${esc(r.arquivo)}</div></div><div class="info-item"><div class="k">Notas de origem</div><div class="v">${x.notas.length}</div></div><div class="info-item"><div class="k">Pecas</div><div class="v">${x.total_pecas}</div></div><div class="info-item"><div class="k">Volumes</div><div class="v">${x.volumes}</div></div><div class="info-item"><div class="k">Peso bruto</div><div class="v">${x.peso} kg</div></div></div><div class="secao"><h4>Notas encontradas</h4><table><thead><tr><th>NF de origem</th><th>Status</th><th class="dir">Pecas</th><th>Part Numbers</th><th>Saldo calculado</th><th>Situacao</th></tr></thead><tbody>${linhas}</tbody></table></div>${avisos.length?`<div class="aviso-leitura">${avisos.map(esc).join('<br>')}</div>`:''}${e.criticos.length?`<div class="aviso-leitura" style="border-color:#fecaca;background:#fef2f2;color:#b91c1c"><b>Pendencias que impedem criar o rascunho</b><br>${e.criticos.map(esc).join('<br>')}</div>`:''}${r.duplicado?`<div class="aviso-leitura"><b>Este romaneio ja foi importado.</b><br>Data: ${esc(r.duplicado.data)} | Usuario: ${esc(r.duplicado.usuario)} | Status: ${esc(r.duplicado.status)}</div>`:''}${reservaTemporaria}${revisao}</div><div class="acoes"><button class="btn btn-claro" onclick="${dev.oneDrive?'devImportarOneDrive()':'devImportarRomaneio()'}">Trocar arquivo</button><button class="btn btn-claro" onclick="devReverColunasRomaneio()">Conferir colunas</button><button class="btn btn-claro" onclick="pgDevolucao()">Cancelar</button>${botao}</div></div>`;
 }
 async function devCriarRascunhoRomaneio(botao,duplicado){
   const token=(botao&&botao.dataset&&botao.dataset.token)||'';
