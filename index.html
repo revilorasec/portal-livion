@@ -32,20 +32,38 @@ a.relato-link{display:flex;align-items:center;gap:12px;margin:18px auto 0;text-a
 .relato-link img{display:block;border-radius:6px;width:clamp(90px,23vw,108px);height:auto;flex:none}
 .relato-link b,.relato-link small,.relato-link strong{display:block}.relato-link b{font-size:17px}.relato-link small{font-size:14px;margin:4px 0 8px}.relato-link strong{font-size:14px;color:var(--lv-accent,#194682)}a.relato-link:is(:focus-visible,:hover){outline:2px solid var(--lv-accent,#194682)}
 @media(max-width:460px){.auth:has(.relato-link){padding:12px}.auth .auth-card:has(.relato-link){padding:18px 14px}.auth a.relato-link{gap:6px;padding:6px}}
-</style></head>
+</style>
+<link rel="stylesheet" href="./portal-tabs.css?v=1">
+</head>
 <body class="livion-portal">
 <div id="auth" class="auth"><div class="auth-card"><button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button><div class="mark">L</div><div class="kicker">Portal corporativo</div><h1 id="authTitle">Validando acesso...</h1><p id="authText">Use sua conta Microsoft ou, se o administrador definiu um PIN, entre com e-mail + PIN.</p><div id="authMsg" class="msg hidden"></div><label id="trustDeviceWrap" class="trust-device hidden"><input id="trustDevice" type="checkbox"><span><b>Confiar neste computador</b><small>Mantém o Portal e os aplicativos instalados conectados neste dispositivo. Use somente em computador pessoal.</small></span></label><form id="pinLoginForm" class="hidden" style="margin:18px 0;text-align:left"><p><b>Clientes e parceiros com PIN</b></p><label class="field">E-mail<input id="pinLoginEmail" type="email" autocomplete="username" maxlength="254" required></label><label class="field">PIN<input id="pinLoginValue" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" autocomplete="current-password" required></label><button id="pinLoginSubmit" type="submit" class="btn secondary">Entrar com PIN</button><p id="pinLoginMessage" role="status" aria-live="polite"></p></form><button id="loginBtn" class="btn primary hidden">Entrar com Microsoft</button><button id="reauthBtn" class="btn hidden" style="margin-top:12px">Reconectar conta Microsoft</button><a class="relato-link" href="/canaldedenuncias.html" target="_blank" rel="noopener noreferrer"><img src="/canal-qr.svg" width="108" height="108" alt="QR Code do canal de denúncias"><span><b>Canal de denúncias</b><small>Aberto a todos, sem login.</small><strong>Enviar ou consultar relato →</strong></span></a></div></div>
 <div id="app" class="hidden">
 <header class="top"><a class="brand" href="#" id="homeLink" aria-label="Voltar aos aplicativos"><div class="mark">L</div><div><b>Livion Solutions</b><small>Portal corporativo</small></div></a><button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button><button class="btn" id="accountToggle" aria-expanded="false" aria-controls="accountActions">Minha conta ▾</button><div id="accountActions" class="top-actions"><span id="profilePill" class="pill"></span><span id="userPill" class="pill user-pill"></span><button id="installBtn" class="btn hidden">Instalar Portal</button><button id="configBtn" class="btn hidden">Configurações</button><button id="logoutBtn" class="btn">Sair</button></div></header>
-<main class="shell"><section id="home"><div id="appDirectory" class="app-directory"><div class="app-directory-top"><div><h1>Seus aplicativos</h1><p id="appCount" aria-live="polite"></p></div><label class="app-search"><span class="sr-only">Buscar aplicativo ou cliente</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="appSearch" type="search" placeholder="Buscar aplicativo ou cliente" autocomplete="off"></label></div><div id="appGroups" class="app-groups" role="group" aria-label="Grupos de aplicativos"></div><div id="appCards" class="cards"></div></div><a class="relato-link" href="/canaldedenuncias.html" target="_blank" rel="noopener noreferrer"><img src="/canal-qr.svg" width="108" height="108" alt="QR Code do canal de denúncias"><span><b>Canal de denúncias</b><small>Aberto a todos, sem login.</small><strong>Enviar ou consultar relato →</strong></span></a><span id="portalVersion" class="release-version"></span></section><section id="settingsView" class="hidden"><div class="hero"><div class="kicker">Administração</div><h1>Usuários e permissões</h1><p>Usuários internos entram com Microsoft. Clientes e parceiros podem entrar com PIN definido pelo administrador.</p></div><div class="settings"><aside class="sidebar" id="tabs"><button data-tab="users" class="active">Usuários</button><button data-tab="profiles">Perfis</button><button data-tab="companies">Empresas, clientes e parceiros</button><button data-tab="audit">Auditoria</button></aside><div class="stack" id="tabContent"></div></div></section></main>
+<main class="shell"><section id="home"><div id="appDirectory" class="app-directory"><div class="app-directory-top"><div><h1>Seus aplicativos</h1><p id="appCount" aria-live="polite"></p></div><label class="app-search"><span class="sr-only">Buscar aplicativo ou cliente</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="appSearch" type="search" placeholder="Buscar aplicativo ou cliente" autocomplete="off"></label></div><nav id="homeTabs" class="open-strip" aria-label="Aplicativos abertos" hidden></nav><div id="appGroups" class="app-groups" role="group" aria-label="Grupos de aplicativos"></div><div id="appCards" class="cards"></div></div><a class="relato-link" href="/canaldedenuncias.html" target="_blank" rel="noopener noreferrer"><img src="/canal-qr.svg" width="108" height="108" alt="QR Code do canal de denúncias"><span><b>Canal de denúncias</b><small>Aberto a todos, sem login.</small><strong>Enviar ou consultar relato →</strong></span></a><span id="portalVersion" class="release-version"></span></section><section id="settingsView" class="hidden"><div class="hero"><div class="kicker">Administração</div><h1>Usuários e permissões</h1><p>Usuários internos entram com Microsoft. Clientes e parceiros podem entrar com PIN definido pelo administrador.</p></div><div class="settings"><aside class="sidebar" id="tabs"><button data-tab="users" class="active">Usuários</button><button data-tab="profiles">Perfis</button><button data-tab="companies">Empresas, clientes e parceiros</button><button data-tab="audit">Auditoria</button></aside><div class="stack" id="tabContent"></div></div></section></main>
 </div>
-<div id="workspace" class="workspace hidden"><div class="workspace-bar"><button id="workspaceHome" class="workspace-brand" title="Portal Livion" aria-label="Portal Livion"></button><nav id="workspaceApps" class="workspace-apps" aria-label="Aplicativos liberados"></nav><label class="workspace-mobile-switcher"><span class="sr-only">Trocar aplicativo</span><select id="workspaceSelect" aria-label="Trocar aplicativo"></select></label><span class="grow"></span><span id="workspaceVersion" class="workspace-version" aria-label="Versão do aplicativo"></span><button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button><button id="workspaceInstall" class="btn secondary workspace-external" title="Instalar este aplicativo">Instalar</button><button id="openExternal" class="btn workspace-external">Abrir em nova guia</button></div><iframe id="workspaceFrame" title="Aplicativo Livion" allow="camera; geolocation"></iframe></div>
+<div id="workspace" class="workspace hidden">
+  <div class="workspace-bar">
+    <button id="workspaceHome" class="workspace-brand" title="Voltar ao catálogo sem fechar as abas" aria-label="Portal Livion"></button>
+    <nav id="workspaceApps" aria-label="Aplicativos liberados">
+      <button id="appsToggle" type="button" aria-expanded="false" aria-controls="appMenus"><span aria-hidden="true">☰</span> Apps</button>
+      <div id="appMenus"></div>
+    </nav>
+    <span class="grow"></span>
+    <span id="workspaceVersion" class="workspace-version" aria-label="Versão do aplicativo"></span>
+    <button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button>
+    <button id="workspaceInstall" class="btn secondary workspace-external" title="Instalar este aplicativo">Instalar</button>
+    <button id="openExternal" class="btn workspace-external">Abrir em nova guia</button>
+  </div>
+  <nav id="workspaceTabs" class="open-strip" aria-label="Aplicativos abertos"></nav>
+  <div id="workspacePages"></div>
+</div>
+<script src="./portal-tabs.js?v=1"></script>
 <script>
 const API='https://kvfjjtkwxxbvzlicwnrz.supabase.co/functions/v1/portal-api';
 const CLIENT='88cf5cba-9f67-467d-8a51-9638200bed52',TENANT='911e1aee-070e-421b-ae71-439f01c2263e';
 const REDIRECT=new URL('./',window.location.href).href;
 const GRAPH_INVITE_SCOPE='User.Invite.All';
-const PORTAL_VERSION='2026.12.14.1';
+const PORTAL_VERSION='2026.12.22.1';
 const TRUSTED_DEVICE_KEY='livion.portal.trusted-device.v1',LOGIN_AFTER_TRUST_KEY='livion.portal.login-after-trust.v1';
 let msalApp,ctx,token,catalog,users=[],audit=[],editing=null,currentApp=null;
 let portalAuthError='';
@@ -120,11 +138,11 @@ function showAuthError(e){showPinLogin();
 }
 function loginRequest(){return portalAuthError==='UNAUTHENTICATED'||portalAuthError==='FORBIDDEN'?{scopes:['User.Read'],prompt:'select_account'}:{scopes:['User.Read']}}
 function resumeLoginAfterTrust(){const mode=sessionStorage.getItem(LOGIN_AFTER_TRUST_KEY);if(!mode)return;sessionStorage.removeItem(LOGIN_AFTER_TRUST_KEY);msalApp.loginRedirect(mode==='select_account'?{scopes:['User.Read'],prompt:'select_account'}:{scopes:['User.Read']})}
-function signedOut(){showPinLogin();stopReconnect();portalAuthError='';$('authTitle').textContent='Entre no Portal Livion';$('authText').textContent='Use sua conta Microsoft. Clientes e parceiros com PIN podem entrar abaixo com e-mail + PIN.';$('trustDevice').checked=trustedDevice();$('trustDeviceWrap').classList.remove('hidden');$('loginBtn').classList.remove('hidden');resumeLoginAfterTrust()}
+function signedOut(){portalTabs.reset();showPinLogin();stopReconnect();portalAuthError='';$('authTitle').textContent='Entre no Portal Livion';$('authText').textContent='Use sua conta Microsoft. Clientes e parceiros com PIN podem entrar abaixo com e-mail + PIN.';$('trustDevice').checked=trustedDevice();$('trustDeviceWrap').classList.remove('hidden');$('loginBtn').classList.remove('hidden');resumeLoginAfterTrust()}
 $('loginBtn').onclick=()=>{if(portalAuthError==='SERVICE_UNAVAILABLE'){stopReconnect();init();return}const trust=$('trustDevice').checked,request=loginRequest();if(trust!==trustedDevice()){trust?localStorage.setItem(TRUSTED_DEVICE_KEY,'1'):localStorage.removeItem(TRUSTED_DEVICE_KEY);sessionStorage.setItem(LOGIN_AFTER_TRUST_KEY,request.prompt||'login');location.reload();return}msalApp.loginRedirect(request)};
-$('logoutBtn').onclick=async()=>{if(token?.startsWith('lvpin_')){try{await api('/pin/logout',{method:'POST'})}finally{clearPinSession();sessionStorage.setItem(PIN_LOGOUT_KEY,'1');location.reload()}return}msalApp.logoutRedirect({account:msalApp.getActiveAccount()})};
+$('logoutBtn').onclick=async()=>{portalTabs.reset();if(token?.startsWith('lvpin_')){try{await api('/pin/logout',{method:'POST'})}finally{clearPinSession();sessionStorage.setItem(PIN_LOGOUT_KEY,'1');location.reload()}return}msalApp.logoutRedirect({account:msalApp.getActiveAccount()})};
 if($('reauthBtn'))$('reauthBtn').onclick=async()=>{stopReconnect();try{const account=msalApp.getActiveAccount()||msalApp.getAllAccounts()[0];await msalApp.acquireTokenRedirect({scopes:['User.Read'],...(account?{account}:{})})}catch(e){showAuthError(e)}};
-function showPortal(){portalAuthError='';$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('portalVersion').textContent=`Portal v${PORTAL_VERSION}`;$('profilePill').textContent=ctx.profile;$('userPill').textContent=ctx.user.name;$('configBtn').classList.toggle('hidden',!ctx.administrator);$('installBtn').classList.toggle('hidden',isStandalone());renderCards();const requested=new URLSearchParams(location.search).get('app');if(requested){const a=allowedRegistry().find(x=>x.key===requested);if(a){setTimeout(()=>openApp(a),0)}}}
+function showPortal(){portalTabs.reset();portalAuthError='';$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('portalVersion').textContent=`Portal v${PORTAL_VERSION}`;$('profilePill').textContent=ctx.profile;$('userPill').textContent=ctx.user.name;$('configBtn').classList.toggle('hidden',!ctx.administrator);$('installBtn').classList.toggle('hidden',isStandalone());renderCards();const requested=new URLSearchParams(location.search).get('app');if(requested){const a=allowedRegistry().find(x=>x.key===requested);if(a){setTimeout(()=>openApp(a),0)}}}
 function appIcon(key){const icons={
  'painel-financeiro':`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v15a1 1 0 0 0 1 1h17M7 15l5-6 3 3 6-7M16 5h5v5"/></svg>`,
  expedicao:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4M12 11v10M7.5 5l9 4v4"/></svg>`,
@@ -165,25 +183,15 @@ function renderCards(){
 }
 $('appSearch').oninput=renderCards;
 function allowedRegistry(){const fallback=[{key:'rh',title:'Recursos Humanos',href:'https://revilorasec.github.io/rh-livion/?v=1.8.4'},{key:'fretes',title:'Transportadora',href:'https://revilorasec.github.io/fretes-livion/?v=1.3.6'}];const r=(Array.isArray(ctx?.appCatalog)&&ctx.appCatalog.length?ctx.appCatalog:fallback);return listedApps(r)}
-function stampFrameVersion(frame,a){if(a.key==='despesas-reembolsos'){try{const release=frame.contentDocument?.querySelector('meta[name=livion-release]')?.content;if(release)$('workspaceVersion').textContent='v'+release}catch{}return}try{const d=frame.contentDocument;if(!d?.body||d.querySelector('.portal-app-version'))return;const badge=d.createElement('span');badge.className='portal-app-version';badge.textContent=appVersion(a);badge.setAttribute('aria-label','Versão do aplicativo');badge.style.cssText='position:fixed;right:10px;bottom:8px;z-index:45;padding:5px 8px;border:1px solid #d9e5f2;border-radius:999px;background:rgba(255,255,255,.94);color:#24528e;font:800 10px/1 Segoe UI,Arial,sans-serif;box-shadow:0 4px 12px rgba(20,45,80,.1);pointer-events:none';d.body.appendChild(badge)}catch{}}
-const workspaceMobileMedia=matchMedia('(max-width:620px)');
-function renderWorkspaceApps(){
- const nav=$('workspaceApps'),select=$('workspaceSelect');if(!nav||!select)return;
- const apps=allowedRegistry();
- nav.innerHTML=workspaceMobileMedia.matches?'':apps.map(a=>`<button class="workspace-app ${currentApp?.key===a.key?'active':''}" data-ws-app="${esc(a.key)}" title="${esc(a.title)}"><span class="workspace-app-icon">${appIcon(a.key)}</span><span class="workspace-app-name">${esc(a.title)}</span></button>`).join('');
- nav.querySelectorAll('[data-ws-app]').forEach(b=>b.onclick=()=>{const a=apps.find(x=>x.key===b.dataset.wsApp);if(a&&a.key!==currentApp?.key)openApp(a)});
- select.innerHTML=apps.map(a=>`<option value="${esc(a.key)}">${esc(a.title)}</option>`).join('');
- select.value=currentApp?.key||'';
- select.onchange=async()=>{const a=apps.find(x=>x.key===select.value);if(a&&a.key!==currentApp?.key)await openApp(a);select.value=currentApp?.key||''};
-}
-workspaceMobileMedia.addEventListener?.('change',()=>{if(currentApp)renderWorkspaceApps()});
+function stampFrameVersion(frame,a){if(a.key==='despesas-reembolsos'){try{const release=frame.contentDocument?.querySelector('meta[name=livion-release]')?.content;if(release&&currentApp?.key===a.key)$('workspaceVersion').textContent='v'+release}catch{}return}try{const d=frame.contentDocument;if(!d?.body||d.querySelector('.portal-app-version'))return;const badge=d.createElement('span');badge.className='portal-app-version';badge.textContent=appVersion(a);badge.setAttribute('aria-label','Versão do aplicativo');badge.style.cssText='position:fixed;right:10px;bottom:8px;z-index:45;padding:5px 8px;border:1px solid #d9e5f2;border-radius:999px;background:rgba(255,255,255,.94);color:#24528e;font:800 10px/1 Segoe UI,Arial,sans-serif;box-shadow:0 4px 12px rgba(20,45,80,.1);pointer-events:none';d.body.appendChild(badge)}catch{}}
+
 
 const accountToggle=$('accountToggle');
 const closeAccount=()=>accountToggle.setAttribute('aria-expanded','false');
 accountToggle.onclick=()=>accountToggle.setAttribute('aria-expanded',String(accountToggle.getAttribute('aria-expanded')!=='true'));
 document.addEventListener('click',e=>{if(!accountToggle.contains(e.target))closeAccount()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&accountToggle.getAttribute('aria-expanded')==='true'){closeAccount();accountToggle.focus()}});
-let openingApp=false;
+
 function startRhSession(frame){
  const origin='https://revilorasec.github.io',url=new URL(frame.src);
  if(url.origin!==origin||url.pathname!=='/rh-livion/'||currentApp?.key!=='rh')return;
@@ -201,14 +209,12 @@ function startRhSession(frame){
   }catch{port.postMessage({requestId,error:'SESSION_EXPIRED'})}
  };
  frame.contentWindow.postMessage({type:'PORTAL_SESSION',token,context:ctx},origin,[channel.port2]);
+ return ()=>port.close();
 }
-async function openApp(a){
- if(openingApp)return;
- openingApp=true;
- const button=Array.from($('appCards').querySelectorAll('[data-open]')).find(b=>b.dataset.open===a.key);
- if(button){button.disabled=true;button.textContent='Abrindo…'}
- try{ctx=await api('/context');if(!ctx.apps.includes(a.key))throw new Error('FORBIDDEN');const fresh=(Array.isArray(ctx.appCatalog)?ctx.appCatalog.find(x=>x.key===a.key):null)||a;a=fresh;if(RETIRED_APP_KEYS.has(a.key))throw new Error('FORBIDDEN');currentApp=a;const currentUrl=new URL(location.href);currentUrl.searchParams.set('app',a.key);history.replaceState(null,'',currentUrl);$('workspaceInstall').title='Instalar '+a.title;renderWorkspaceApps();$('workspaceVersion').textContent=appVersion(a);$('workspaceInstall').classList.toggle('hidden',!INSTALLABLE_APP_KEYS.has(a.key));$('openExternal').classList.toggle('hidden',['reparos-claro','desempenho-funcionarios','expedicao'].includes(a.key));const frame=$('workspaceFrame');frame.onload=()=>{stampFrameVersion(frame,a);if(a.key==='rh'){try{startRhSession(frame)}catch(e){console.warn('RH session bridge',e)}}};const appUrl=new URL(a.href,location.href);appUrl.searchParams.set('_portal',PORTAL_VERSION);if(a.key==='rh'&&appUrl.origin==='https://revilorasec.github.io'&&appUrl.pathname==='/rh-livion/')appUrl.searchParams.set('rh_print','03');frame.src=appUrl.href;$('workspace').classList.remove('hidden');requestAnimationFrame(()=>$('workspaceApps').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'}))}catch{alert('Seu acesso mudou ou expirou. Entre novamente.')}finally{openingApp=false;if(button){button.disabled=false;button.textContent='Abrir'}}}
-$('workspaceHome').onclick=()=>{const homeUrl=new URL(location.href);homeUrl.searchParams.delete('app');history.replaceState(null,'',homeUrl);$('workspace').classList.add('hidden');$('workspaceFrame').src='about:blank';currentApp=null;$('settingsView').classList.add('hidden');$('home').classList.remove('hidden')};$('workspaceInstall').onclick=()=>currentApp&&window.open('./install-app.html?app='+encodeURIComponent(currentApp.key),'_blank','noopener');$('openExternal').onclick=()=>currentApp&&window.open(currentApp.href,'_blank','noopener');
+async function openApp(a){return portalTabs.open(a)}
+$('workspaceHome').onclick=portalTabs.home;
+$('workspaceInstall').onclick=()=>currentApp&&window.open('./install-app.html?app='+encodeURIComponent(currentApp.key),'_blank','noopener');
+$('openExternal').onclick=()=>currentApp&&window.open(currentApp.href,'_blank','noopener');
 $('configBtn').onclick=()=>openSettings();$('homeLink').onclick=e=>{e.preventDefault();$('settingsView').classList.add('hidden');$('home').classList.remove('hidden')};
 async function openSettings(){$('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.tab==='users'));$('home').classList.add('hidden');$('settingsView').classList.remove('hidden');catalog=await api('/catalog');users=(await api('/users')).users||[];renderTab('users')}
 $('tabs').onclick=e=>{const b=e.target.closest('button[data-tab]');if(!b)return;document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderTab(b.dataset.tab)};
