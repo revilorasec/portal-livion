@@ -25,7 +25,7 @@ test('cotação, prazo, preço, fotos e acesso em seis larguras', {skip:!process
   const png=readFileSync(new URL('../assets/app-icons/cotacoes-lpu-nokia-192.png',import.meta.url));
   let saves=0, editing=true, access=true, fail=false, failAccess=false, accessReads=0;
   const rows=Array.from({length:55},(_,i)=>({
-    id:i+1,pn:i<2?'0001-AB':'XPT-'+i,maker:i%3?'Fábrica de Telecomunicações':'Equipamentos',
+    id:i+1,pn:i<2?'0001-AB':i>51?'Z-03':'XPT-'+i,maker:i%3?'Fábrica de Telecomunicações':'Equipamentos',
     description:'Módulo óptico com interface de comunicação',css:String(3100+i),revision:1,
     due:i===2?null:'2026-02-28',tim:21579,discount:4079,price:17500,photos:i%2?[]:views,
     sent:i!==0,approved:i%3===0?null:i%3===1,notes:''
@@ -70,14 +70,86 @@ test('cotação, prazo, preço, fotos e acesso em seis larguras', {skip:!process
     const metrics=await f.locator('body').evaluate(el=>[el.scrollWidth,el.clientWidth]);
     assert.ok(metrics[0]<=metrics[1],width+'px overflow '+metrics);
     if(process.env.LPU_SHOTS && [1366,360].includes(width)) await p.screenshot({path:process.env.LPU_SHOTS+'/list'+width+'.png'});
+    await click('#toggleFilters');
+    await click('#query-maker');
+    assert.ok(await f.locator('body').evaluate(el=>el.scrollWidth<=el.clientWidth),'filtros '+width);
+    await f.locator('#query-maker').press('Escape');
+    if(process.env.LPU_SHOTS && [1366,360].includes(width)) await p.screenshot({path:process.env.LPU_SHOTS+'/filters'+width+'.png'});
+    await click('#advanced summary');
+    assert.ok(await f.locator('body').evaluate(el=>el.scrollWidth<=el.clientWidth),'mais filtros '+width);
+    await click('#advanced summary');
+    await click('#toggleFilters');
   }
   const theme = mode=>p.evaluate(theme=>document.querySelector('iframe').contentWindow.postMessage({type:'LIVION_APPEARANCE',theme},location.origin),mode);
-  await theme('dark');
-  await f.locator('html[data-livion-theme="dark"]').waitFor();
+  await click('nav [data-tab="result"]');
+  await click('#sentOnly');
+  assert.equal(await f.locator('#stats b').first().textContent(),'54');
+  assert.equal(await f.locator('.group').count(),3);
+  await click('#sentOnly');
+  assert.equal(await f.locator('#stats b').first().textContent(),'55');
+  for (const mode of ['light','dark']) {
+    await theme(mode);
+    await f.locator('html[data-livion-theme="'+mode+'"]').waitFor();
+    const colors=await f.locator('.group .pill').evaluateAll(tags=>tags.map(el=>getComputedStyle(el).backgroundColor));
+    assert.equal(new Set(colors).size,4);
+    if(process.env.LPU_SHOTS) await p.screenshot({path:process.env.LPU_SHOTS+'/results-'+mode+'.png'});
+  }
+  await click('#toggleFilters');
+  await click('#outcomes [value="Ganho"]');
+  assert.equal(await f.locator('.group').count(),1);
+  await click('#outcomes [value="Sem envio"]');
+  assert.equal(await f.locator('.group').count(),2);
+  await f.locator('#query-maker').fill('fabrica');
+  assert.equal(await f.locator('.group').count(),1);
+  await click('#options-maker label:not([hidden])');
+  assert.equal(await f.locator('#query-maker').inputValue(),'');
+  await click('#advanced summary');
+  await f.locator('[name=priceMin]').fill('175,01');
+  assert.equal(await f.locator('#stats b').first().textContent(),'0');
+  await f.locator('[name=priceMin]').fill('175,00');
+  assert.equal(await f.locator('#stats b').first().textContent(),'18');
+  await click('#advanced summary');
+  await click('#showMatches');
+  await click('nav [data-tab="all"]');
+  assert.equal(await f.locator('tr[data-id]').count(),18);
+  await f.locator('#search').fill('3101');
+  assert.equal(await f.locator('tr[data-id]').count(),1);
+  await click('.link');
+  await f.locator('#sheet').waitFor();
+  await click('#back');
+  await f.locator('#sheet').waitFor({state:'hidden'});
+  assert.equal(await f.locator('tr[data-id]').count(),1);
+  await f.locator('#search').fill('nenhum');
+  await click('.empty [data-clear]');
+  assert.equal(await f.locator('tr[data-id]').count(),40);
+  await click('nav [data-tab="pn"]');
+  assert.equal(await f.locator('.group strong').first().textContent(),'Z-03');
+  await click('#repeated');
+  assert.equal(await f.locator('.group').count(),2);
+  assert.equal(await f.locator('#stats b').first().textContent(),'5');
+  await click('nav [data-tab="result"]');
+  assert.equal(await f.locator('#stats b').first().textContent(),'5');
+  await click('nav [data-tab="pn"]');
+  if(process.env.LPU_SHOTS) await p.screenshot({path:process.env.LPU_SHOTS+'/pn.png'});
+  await f.locator('#pnOrder').selectOption('alpha');
+  assert.equal(await f.locator('.group strong').first().textContent(),'0001-AB');
+  await click('.group');
+  assert.equal(await f.locator('tr[data-id]').count(),2);
+  await click('[data-up]');
+  await f.locator('#repeated:checked').waitFor();
+  await click('#repeated');
   await click('nav [data-tab="maker"]');
   assert.equal(await f.locator('.group').count(),2);
+  await click('#toggleFilters');
+  await f.locator('#query-css').fill('3100');
+  assert.equal(await f.locator('.group').count(),1);
+  await click('nav [data-tab="send"]');
+  assert.equal(await f.locator('.group').count(),1);
+  await click('#filterActions [data-clear]');
+  assert.equal(await f.locator('.group').count(),2);
+  await click('#toggleFilters');
   await click('nav [data-tab="result"]');
-  assert.equal(await f.locator('.group').count(),3);
+  assert.equal(await f.locator('.group').count(),4);
   await click('nav [data-tab="all"]');
   await f.locator('tbody img[src]').first().waitFor();
   await click('tbody .thumb');

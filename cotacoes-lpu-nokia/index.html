@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="../livion-ui.css?v=2">
 <link rel="stylesheet" href="../livion-appearance.css?v=4">
 <script src="../livion-appearance.js?v=3" data-app="lpu-nokia"></script>
-<link rel="stylesheet" href="app.css?v=2">
-<script type="module" src="app.mjs?v=2"></script>
+<link rel="stylesheet" href="app.css?v=3">
+<script type="module" src="app.mjs?v=3"></script>
 </head>
 <body>
 <main>
@@ -27,13 +27,46 @@
       <label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
         <input id="search" type="search" aria-label="Buscar por PN, CSS, fabricante ou descrição" placeholder="Buscar por PN, CSS ou nome">
       </label>
+      <button id="toggleFilters" aria-expanded="false" aria-controls="filters"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filtros</button>
+      <label id="resultTools" hidden><input type="checkbox" id="sentOnly">Só enviadas</label>
+      <div id="pnTools" hidden>
+        <label><input type="checkbox" id="repeated">Só repetidos</label>
+        <select id="pnOrder" aria-label="Ordenar PNs">
+          <option value="count">Mais cotações</option><option value="alpha">PN de A a Z</option>
+        </select>
+      </div>
       <label id="sortBox"><select aria-label="Ordenar por" id="sort">
         <option value="new">Prazo mais recente</option><option value="near">Prazo mais próximo</option>
         <option value="pn">Part Number</option><option value="css">Número CSS</option><option value="price">Maior preço</option>
       </select></label>
       <button id="reload" aria-label="Atualizar" title="Atualizar"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg></button>
     </div>
-    <div id="trail"></div>
+    <section id="filters" aria-label="Filtrar cotações" hidden>
+      <div id="outcomes" role="group" aria-label="Resultado"></div>
+      <div class="filter-grid">
+        <div class="choices" data-field="maker"></div>
+        <div class="choices" data-field="pn"></div>
+        <div class="choices" data-field="css"></div>
+        <div class="choices" data-field="due"></div>
+      </div>
+      <details id="advanced">
+        <summary>Mais filtros de envio, datas, peça e valores</summary>
+        <div class="filter-grid">
+        <label>Envio<select name="sent"><option value="">Todos</option><option value="yes">Enviados</option><option value="no">Não enviados</option></select></label>
+        <label>Prazo<select name="deadline"><option value="">Todos</option><option value="late">Vencidos sem envio</option><option value="soon">Vencem em até 3 dias sem envio</option><option value="none">Sem prazo</option></select></label>
+        <label>Data limite de<input name="from" type="date"></label>
+        <label>Data limite até<input name="to" type="date"></label>
+        <label>Descrição<input name="description" type="search" placeholder="Parte da descrição"></label>
+        <label>Observação<input name="notes" type="search" placeholder="Parte da observação"></label>
+        <label>ID<input name="id" type="search" inputmode="numeric" placeholder="Nº do registro"></label>
+        <label>Fotos<select name="photo"><option value="">Todas</option><option value="any">Com foto</option><option value="none">Sem fotos</option><option value="all">Quatro fotos</option><option value="partial">Fotos incompletas</option></select></label>
+      </div>
+      <div id="amounts" class="filter-grid"></div>
+      </details>
+      <div id="filterActions"><button type="button" data-clear>Limpar filtros</button><button id="showMatches" class="lpu-secondary"></button></div>
+    </section>
+    <div id="activeFilters"></div>
+    <div id="trail" aria-live="polite"></div>
     <div id="results"></div>
     <button id="more" hidden>Mostrar mais</button>
   </section>
