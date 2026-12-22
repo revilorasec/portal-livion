@@ -1,5 +1,6 @@
 import {api, hydrate, resetPhotos, retry, prepareImage} from './client.mjs?v=1';
-import {views, brl, cents, dateLabel, resultLabel, related, urgency, key, groupBy, matches, byDate} from './domain.mjs?v=1';
+import {views, brl, cents, dateLabel, resultLabel, related, urgency, key, groupBy, filterRows, byDate, outcomes} from './domain.mjs?v=3';
+import {initFilters, readFilters, restoreFilters, refreshChoices, showActive} from './filters.mjs?v=3';
 const $ = id => document.getElementById(id);
 const esc = text => String(text ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons = {
@@ -15,7 +16,7 @@ $('tabs').innerHTML=Object.entries(tabs).map(([t,label])=>`<button data-tab="${t
 let rows=[],rights={},path=[],tab='all',limit=40,editing=null,dirty=false,saving=false,reading=0;
 let photos={},accessChanged=false,requestId,groups=[],page=0;
 const num = r=>String(r.id).padStart(8,'0');
-const tag = r=>`<span class="pill ${r.approved == null ? '' : r.approved?'won':'lost'}">${resultLabel(r)}</span>`;
+const tag = r=>`<span class="pill ${outcomes[resultLabel(r)]}">${resultLabel(r)}</span>`;
 const label = (i,name)=>tab==='send' && i===1 ? dateLabel(name) : name;
 const moneyInput = n=> n==null?'':(n/100).toFixed(2).replace('.',',');
 const sorters={
@@ -35,6 +36,7 @@ async function load() {
   try {
     const data=await api('list');
     rows=data.rows;
+    refreshChoices(rows);
     rights=data.rights;
     resetPhotos();
     $('workspace').hidden=false;
@@ -44,15 +46,10 @@ async function load() {
   } catch (e) { notice(e.message,true); }
   finally { $('reload').disabled=false; $('create').disabled=false; }
 }
-function metrics() {
-  const items=[
-    ['Recebidos',rows.length,'all',''],
-    ['Não cotados',rows.filter(r=>!r.sent).length,'send','Não cotados'],
-    ['Ganhos',rows.filter(r=>r.approved===true).length,'result','Ganho'],
-    ['Perdidos',rows.filter(r=>r.approved===false).length,'result','Perdido'],
-    ['Sem resultado',rows.filter(r=>r.approved==null).length,'result','Sem resultado']
-  ];
-  $('stats').innerHTML=items.map(([name,count,t,g])=>`<button data-tab="${t}" data-group="${g}"><b>${count}</b>${name}</button>`).join('');
+function metrics(filtered) {
+  const items=[[filtered.length===rows.length?'Recebidos':'Filtrados',filtered.length,''], ...Object.keys(outcomes).map(g=>
+    [g==='Ganho'||g==='Perdido'?g+'s':g,filtered.filter(r=>resultLabel(r)===g).length,g])];
+  $('stats').innerHTML=items.map(([name,count,g])=>`<button class="${outcomes[g]||''}" data-tab="${g?'result':'all'}" data-group="${g}"><b>${count}</b>${name}</button>`).join('');
 }
 function thumb(id,view) {
   return `<button type="button" class="thumb" data-zoom aria-label="Ampliar ${view}"><img data-photo="${id}/${view}" alt="${view}"></button>`;
@@ -69,40 +66,55 @@ function card(r) {
     <td class="thumbs">${r.photos.length?r.photos.map(v=>thumb(r.id,v)).join(''):''}</td></tr>`;
 }
 function render() {
-  metrics();
+  const filters=readFilters(), filtered=filterRows(rows,filters);
+  metrics(filtered);
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===tab)));
   let items=rows;
   for (const [i,name] of path.entries()) {
     items=groupBy(items,tab,i).find(g=>key(g.name)===key(name))?.items || [];
   }
-  items=items.filter(r=>matches(r,$('search').value));
+  const baseCount=items.length;
+  if (path.length) {
+    const scope=new Set(items);
+    items=filtered.filter(r=>scope.has(r));
+  } else items=filtered;
   const grouped=tab!=='all' && path.length<(tab==='send'?2:1);
+  const pnList=grouped && tab==='pn';
+  $('pnTools').hidden=!pnList;
+  $('resultTools').hidden=tab!=='result' || !grouped;
+  if (grouped) groups=groupBy(items,tab,path.length,$('pnOrder').value);
+  const active=showActive(filters,items.length);
   $('sortBox').hidden=grouped;
   $('trail').innerHTML=(path.length?`<button data-up>← Voltar</button> <strong>${path.map((n,i)=>esc(label(i,n))).join(' / ')}</strong>`:'')+
-    `<span>${items.length} ${items.length===1?'item':'itens'}</span>`;
+    `<span>${pnList?groups.length+(groups.length===1?' PN · ':' PNs · '):''}${items.length}${active?' de '+baseCount:''} ${(active?baseCount:items.length)===1?'item':'itens'}</span>`;
   let markup='';
   if (grouped) {
-    groups=groupBy(items,tab,path.length);
     markup=groups.slice(0,limit).map(({name,items:list},index)=>{
       const deadline=tab==='send' && path.length ? urgency(list[0]) : '';
-      const extra=tab==='pn' && list.length>1?'Histórico':deadline;
-      return `<button class="group" data-index="${index}"><strong>${esc(label(path.length,name))}</strong>${extra?`<small class="${deadline?'late':''}">${extra}</small>`:''}<b>${list.length}</b> ›</button>`;
+      const unsent=tab==='result' && name==='Perdido'?list.filter(r=>!r.sent).length:0;
+      const extra=unsent?(list.length-unsent)+' com envio · '+unsent+' sem envio':tab==='pn' && list.length>1?'Repetido':deadline;
+      const title=tab==='result'?tag(list[0]):esc(label(path.length,name));
+      return `<button class="group" data-index="${index}"><strong>${title}</strong>${extra?`<small class="${deadline?'late':''}">${extra}</small>`:''}<b>${list.length}</b> ›</button>`;
     }).join('');
   } else {
     items.sort(sorters[$('sort').value]);
     markup=`<table><thead><tr><th>Part Number / Descrição</th><th>Fabricante</th><th>CSS / ID</th><th>Prazo</th><th class="amount">Preço Nokia</th><th>Resultado</th><th>Fotos</th></tr></thead>
       <tbody>${items.slice(0,limit).map(card).join('')}</tbody></table>`;
   }
-  $('results').innerHTML=items.length?markup:`<div class="empty">Nenhum item encontrado. <button data-clear>Ver todos</button></div>`;
+  $('results').innerHTML=items.length?markup:`<div class="empty">Nenhum item encontrado. ${active?'<button data-clear>Limpar filtros</button>':'<button data-tab="all">Ver todos</button>'}</div>`;
   $('more').hidden=(grouped?groups:items).length<=limit;
   hydrate();
 }
 
-function state() { return {tab,path,limit,q:$('search').value,sort:$('sort').value,y:scrollY,page}; }
-function go(t,next=[],clear=false) {
+function changeFilters() { limit=40; render(); }
+initFilters(changeFilters);
+function state() {
+  return {tab,path,limit,filters:readFilters(),panel:!$('filters').hidden,order:$('pnOrder').value,
+    sort:$('sort').value,y:scrollY,page};
+}
+function go(t,next=[]) {
   history.replaceState(state(),'');
   tab=t; path=next; limit=40; page++;
-  if (clear) $('search').value='';
   $('sort').value=tab==='send' && path[0]==='Não cotados'?'near':'new';
   scrollTo(0,0); history.pushState(state(),''); render();
 }
@@ -121,13 +133,14 @@ window.addEventListener('popstate',e=>{
   const s=e.state;
   if (!s || s.sheet || s.zoom) return;
   ({tab,path,limit,page}=s);
-  $('search').value=s.q; $('sort').value=s.sort;
+  restoreFilters(s.filters,s.panel);
+  $('pnOrder').value=s.order; $('sort').value=s.sort;
   if (!$('workspace').hidden) render();
   scrollTo(0,s.y);
 });
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 for (const id of ['zoom','sheet']) $(id).oncancel=e=>{e.preventDefault();history.back();};
-$('search').oninput=()=>{limit=40; render();};
+$('pnOrder').onchange=changeFilters;
 $('sort').onchange=render;
 $('more').onclick=()=>{limit+=40;render();};
 $('reload').onclick=load;
@@ -137,13 +150,13 @@ document.addEventListener('click',e=>{
   const button=e.target.closest('button');
   if (button) {
     const d=button.dataset;
-    if (d.tab) go(d.tab,d.group?[d.group]:[],d.group!==undefined);
+    if (d.tab) go(d.tab,d.group?[d.group]:[]);
     if (d.index!==undefined) go(tab,[...path,groups[Number(d.index)].name]);
     if (d.up!==undefined) {
       if (page) history.back();
       else go(tab,path.slice(0,-1));
     }
-    if (d.clear!==undefined) go('all',[],true);
+    if (d.clear!==undefined) { restoreFilters({},!$('filters').hidden); changeFilters(); }
     if (d.reload!==undefined) load();
     if (d.zoom!==undefined) {
       const img=button.querySelector('img');
@@ -368,6 +381,7 @@ $('editor').onsubmit=async e=>{
   try {
     const updated=await api('save',form);
     rows=rows.filter(r=>r.id!==updated.id).concat(updated);
+    refreshChoices(rows);
     resetPhotos();
     dirty=false;
     notice('Cotação #'+num(updated)+' salva.');
