@@ -1,6 +1,12 @@
 (function(){
   'use strict';
-  window.voltarAoPortal=()=>{window.top.location.href=new URL('../',location.href).href;};
+  window.voltarAoPortal=()=>{
+    try{
+      const home=window.parent.document.getElementById('workspaceHome');
+      if(home){home.click();return}
+    }catch{/* Outside the Portal, use the normal navigation. */}
+    window.top.location.href=new URL('../',location.href).href;
+  };
   fazerLogin=window.voltarAoPortal;
   sair=window.voltarAoPortal;
   document.querySelector('#usuarioMenuOpcoes button').textContent='Segurança da conta';
