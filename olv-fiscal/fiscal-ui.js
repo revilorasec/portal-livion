@@ -49,6 +49,7 @@
   $f('modalAcoes').replaceChildren();$f('modalCorpo').replaceChildren();
   $f('pagina').innerHTML=html;
   const panel=$f('nfeResultado');
+  if(prod&&authorized)window.olvDrive?.outcome(panel,doc);
   const destination=prod&&done?'emitidas':'fiscal-emissao';
   document.querySelectorAll('.menu a[data-pagina]').forEach(link=>link.classList.toggle('ativo',link.dataset.pagina===destination));
   panel.querySelector('[data-open-history]').onclick=()=>irPara(destination);
@@ -79,7 +80,11 @@
   window.olvRTCBind(draft);$f('modalFundo').scrollTop=0;
   const readProfile=()=>({csosn:$f('fiscalCsosn').value,pisCst:$f('fiscalPis').value,cofinsCst:$f('fiscalCofins').value,pisRate:$f('fiscalPisRate').value,cofinsRate:$f('fiscalCofinsRate').value,ipiCst:$f('fiscalIpi').value,ipiEnq:$f('fiscalIpiEnq').value,paymentCode:$f('fiscalPayment').value,finalidade:$f('fiscalPurpose').value,rtc:window.olvRTCRead()});
   const preview=document.createElement('button');preview.type='button';preview.className='btn btn-claro';preview.textContent='Salvar conferência e baixar rascunho';$f('modalAcoes').insertBefore(preview,$f('modalAcoes').lastElementChild);
-  preview.onclick=async()=>{if(!$f('fiscalNfeForm').reportValidity())return;preview.disabled=true;try{const profile=readProfile();await apiPost('/api/fiscal/validar',{kind:'NFE',source_id:id,fiscal:profile});await apiPost('/api/rascunho/'+id,{fiscal:profile});const a=document.createElement('a');a.href='/api/devolucao/rascunho-pdf/'+draft.token;a.download='';document.body.appendChild(a);a.click();a.remove();$f('fiscalNfeStatus').textContent='Conferência salva e rascunho preparado. Nenhuma nota foi transmitida.';}catch(error){$f('fiscalNfeStatus').textContent=error.message;}finally{preview.disabled=false;}};
+  const cloud=document.createElement('button');cloud.type='button';cloud.className='btn btn-claro';cloud.textContent='Enviar rascunho para o OneDrive';
+  if(window.olvDrive)preview.after(cloud);
+  preview.onclick=()=>savePreview(false);
+  cloud.onclick=()=>savePreview(true);
+  async function savePreview(toDrive){if(preview.disabled||!$f('fiscalNfeForm').reportValidity())return;cloud.disabled=preview.disabled=true;try{const profile=readProfile();await apiPost('/api/fiscal/validar',{kind:'NFE',source_id:id,fiscal:profile});await apiPost('/api/rascunho/'+id,{fiscal:profile});if(toDrive){window.olvDrive.send({rascunho:id});return;}const a=document.createElement('a');a.href='/api/devolucao/rascunho-pdf/'+draft.token;a.download='';document.body.appendChild(a);a.click();a.remove();$f('fiscalNfeStatus').textContent='Conferência salva e rascunho preparado. Nenhuma nota foi transmitida.';}catch(error){$f('fiscalNfeStatus').textContent=error.message;}finally{cloud.disabled=preview.disabled=false;}};
   const validate=document.createElement('button');validate.type='button';validate.className='btn btn-claro';validate.textContent='Conferir dados sem transmitir';validate.id='fiscalValidate';$f('modalAcoes').insertBefore(validate,$f('modalAcoes').lastElementChild);validate.onclick=async()=>{if(!$f('fiscalNfeForm').reportValidity())return;validate.disabled=true;try{await apiPost('/api/fiscal/validar',{kind:'NFE',source_id:id,fiscal:readProfile()});$f('fiscalNfeStatus').textContent='Campos e estrutura conferidos. Nenhuma nota foi transmitida.';}catch(error){$f('fiscalNfeStatus').textContent=error.message;}finally{validate.disabled=false;}};
   const form=$f('fiscalNfeForm');
   let busy=false;
