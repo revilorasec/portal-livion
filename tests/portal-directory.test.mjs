@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 const portal = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const worker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-const start = portal.indexOf('const APP_GROUPS=');
+const start = portal.indexOf('function appIcon(key)');
 const end = portal.indexOf("$('appSearch').oninput=renderCards;");
 assert.ok(start > 0 && end > start);
 const directorySource = portal.slice(start, end);
@@ -13,6 +13,7 @@ const directorySource = portal.slice(start, end);
 const catalog = [
   { key: 'fretes', title: 'Transportadora', description: 'Entregas' },
   { key: 'vtal', title: 'Checklist de Requisitos', description: 'RFP' },
+  { key: 'cotacoes-lpu-nokia', title: 'Cotações LPU Nokia', eyebrow: 'Operações & Logística' },
   { key: 'desempenho-funcionarios', title: 'Desempenho Técnico', description: 'Técnicos' },
   { key: 'painel-executivo-nokia', title: 'Desempenho Técnico Nokia' },
   { key: 'rh', title: 'Recursos Humanos' },
@@ -28,7 +29,6 @@ function directory(allowed = ['fretes', 'vtal', 'desempenho-funcionarios', 'pain
     ctx: { apps: allowed },
     $: key => elements[key],
     allowedRegistry: () => scope.directory.listedApps(catalog),
-    appIcon: () => '<svg></svg>',
     appVersion: () => 'v1',
     esc: value => String(value ?? ''),
   };
@@ -55,6 +55,22 @@ test('pesquisa por cliente em todos os grupos sem ampliar permissões', () => {
   limited.elements.appSearch.value = 'nokia';
   limited.renderCards();
   assert.doesNotMatch(limited.elements.appCards.innerHTML, /Desempenho Técnico/);
+});
+
+test('Cotações LPU Nokia aparece em Clientes com o símbolo da Nokia e respeita as permissões', () => {
+  const key = 'cotacoes-lpu-nokia';
+  const d = directory([key]);
+  assert.equal(d.appGroup(key), 'clientes');
+  d.renderCards();
+  assert.match(d.elements.appCards.innerHTML, /class="kicker">Nokia</);
+  assert.match(d.elements.appCards.innerHTML, /<img src="\.\/assets\/client-logos\/nokia-mark\.png"/);
+  const operations = directory(['fretes', key]);
+  operations.renderCards();
+  assert.doesNotMatch(operations.elements.appCards.innerHTML, /Cotações LPU Nokia/);
+  const limited = directory(['vtal']);
+  limited.elements.appSearch.value = 'Nokia';
+  limited.renderCards();
+  assert.doesNotMatch(limited.elements.appCards.innerHTML, /Cotações LPU Nokia/);
 });
 
 test('app de horas aparece em Pessoas somente para usuário autorizado', () => {
