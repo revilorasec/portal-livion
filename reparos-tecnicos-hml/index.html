@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#194682">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Reparos Técnicos · Homologação Livion</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../livion-ui.css">
+  <link rel="stylesheet" href="../livion-appearance.css">
+  <script src="../livion-appearance.js" data-app="repairs"></script>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap">
+      <div class="brand" role="img" aria-label="Livion"></div>
+      <div class="title"><h1>Reparos Técnicos</h1></div>
+      <span class="demo"><span data-icon="flask"></span>Homologação · Dados fictícios</span>
+      <span id="profile"></span>
+      <button type="button" id="syncNow" hidden aria-label="Verificar atualizações na base simulada" title="Verificar atualizações na base simulada">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></svg>
+        <span id="syncState"></span>
+      </button>
+      <button type="button" data-livion-toggle hidden></button>
+    </div>
+  </header>
+  <main class="wrap">
+    <div id="init" role="status">Carregando atendimentos…</div>
+    <div id="workspace" hidden>
+      <div class="toolbar">
+        <div class="client"><img src="../assets/app-icons/claro-logo-64.png" alt="" width="32" height="32">
+          <select aria-label="Cliente" id="client"></select>
+        </div>
+        <button id="report" hidden><span data-icon="alert"></span>Conferência de fotos <span class="total" id="count"></span></button>
+      </div>
+      <div class="columns">
+        <aside class="queue panel">
+          <div class="find">
+            <div class="row"><h2>Localizar peça</h2><div class="scanAction"><button class="action" id="scan"><span data-icon="qr"></span>Ler QR code</button></div></div>
+            <form id="searchForm" role="search">
+              <input type="search" id="search" aria-label="Buscar peça" placeholder="ID, serial, part number ou nota" maxlength="160" autocomplete="off" enterkeyhint="search">
+              <button type="submit" aria-label="Buscar peça"><span data-icon="search"></span></button>
+            </form>
+            <div class="row summary"><span id="matches" aria-live="polite"></span>
+              <select id="filter" aria-label="Filtrar por status"></select>
+            </div>
+          </div>
+          <div id="listHint" role="status" hidden></div>
+          <div id="list"></div>
+          <p class="footnote">As alterações ficam salvas na homologação. Use somente dados e fotos fictícios.</p>
+        </aside>
+        <div id="right">
+          <div class="panel empty" id="empty" hidden><span data-icon="search"></span><h2>Selecione uma peça</h2><p>Confira o serial e o tipo de reparo antes de abrir o atendimento.</p></div>
+          <article id="detail" class="panel" hidden>
+            <div id="identity"></div>
+            <form id="editor" autocomplete="off">
+              <div id="panes">
+                <section id="repair"></section>
+                <section id="tests" hidden></section>
+                <section id="photos" hidden></section>
+                <section id="history" hidden></section>
+              </div>
+              <div id="dock">
+                <nav id="tabs" aria-label="Seções do atendimento"></nav>
+                <div class="savebar">
+                  <button type="button" id="back" aria-label="Voltar à lista"><span data-icon="back"></span>Lista</button>
+                  <div class="saveInfo">
+                    <strong id="saveUnit"></strong>
+                    <div role="status" aria-live="polite" id="notice"></div>
+                  </div>
+                  <button type="button" id="refresh" class="plain" hidden>Reabrir ficha</button>
+                  <button class="action" id="save" type="submit" disabled><span data-icon="check"></span>Salvar<span>alterações</span></button>
+                </div>
+              </div>
+            </form>
+          </article>
+        </div>
+      </div>
+    </div>
+  </main>
+  <dialog id="audit" aria-labelledby="auditTitle">
+    <div class="row"><h2 id="auditTitle">Conferência de fotos</h2><button aria-label="Fechar" data-close><span data-icon="x"></span></button></div>
+    <p>Casos fictícios retidos para revisão. Nenhuma imagem com vínculo incerto é exibida.</p>
+    <div id="issues"></div>
+  </dialog>
+  <dialog id="scanner" aria-labelledby="scanTitle">
+    <div class="row"><h2 id="scanTitle">Ler QR code</h2><button aria-label="Fechar" data-close><span data-icon="x"></span></button></div>
+    <video id="video" autoplay muted playsinline></video>
+    <p id="scanMsg" role="status"></p>
+    <div class="row"><button id="retry" hidden>Tentar de novo</button>
+      <button id="chooseQr" class="action"><span data-icon="image"></span>Escolher imagem</button>
+    </div>
+    <input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp" hidden>
+    <details><summary>QR para teste</summary><img src="./tests/scanner-qr.png" width="172" height="172" alt="QR fictício do atendimento RT-1002"><p>RT-1002 · Serial CL-48202</p></details>
+  </dialog>
+  <dialog id="capture" aria-labelledby="captureTitle">
+    <div class="row"><h2 id="captureTitle">Adicionar foto</h2><button aria-label="Fechar" data-close><span data-icon="x"></span></button></div>
+    <p class="target"></p>
+    <p>A imagem ficará salva na homologação. Use somente fotos fictícias e confira o serial.</p>
+    <div class="row"><button class="action" id="take"><span data-icon="camera"></span>Fotografar</button><button id="browse"><span data-icon="image"></span>Galeria</button></div>
+    <input type="file" id="cameraFile" accept="image/*" capture="environment" hidden>
+    <input type="file" id="galleryFile" accept="image/*" hidden>
+    <p id="photoMsg" role="status"></p>
+    <img id="preview" alt="Prévia da nova foto" hidden>
+    <button id="attach" class="action" hidden></button>
+  </dialog>
+  <dialog id="viewer" aria-labelledby="photoTitle">
+    <div class="row"><h2 id="photoTitle">Foto</h2><button aria-label="Fechar" data-close><span data-icon="x"></span></button></div>
+    <img id="large" alt="Foto da peça">
+    <p id="caption"></p>
+  </dialog>
+</body>
+</html>
