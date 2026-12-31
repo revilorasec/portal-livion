@@ -1,3 +1,4 @@
+import { componentPicker, componentSummary } from './componentes.mjs?v=2';
 import { api, clearPhotos, inPortal, loadPhotos } from './portal.mjs';
 import { binding, filterUnits, locate, repairKeys, testKeys, validReading } from './domain.mjs';
 import { setupMedia } from './media.mjs';
@@ -42,6 +43,7 @@ let model, active, draft, stage = [], pane = 'repair', dirty = false, saving = f
 let selectedIds, listPosition = 0, listLimit = 80;
 let stale = false, offline = false, syncRun = 0, opening = false;
 const syncInterval = 15000;
+const picker=componentPicker({api,safe,revoke});
 const fieldNames = { status: 'Status', components: 'Componentes trocados', diagnosis: 'Descrição do defeito ou reparo',
   notes: 'Observações', technician: 'Funcionário que reparou', tester: 'Testador' };
 
@@ -61,6 +63,7 @@ function stopSync() {
   $('syncNow').setAttribute('aria-busy', 'false');
 }
 function markStale(message = 'A versão mudou. Seu rascunho foi mantido. Confira a ficha antes de salvar.') {
+  picker.close();
   stale = message;
   $('save').disabled = true;
   $('refresh').hidden = false;
@@ -71,6 +74,7 @@ function markStale(message = 'A versão mudou. Seu rascunho foi mantido. Confira
   renderPhotos();
 }
 function connectionLost() {
+  picker.close();
   stopSync();
   offline = true;
   syncStatus();
@@ -190,6 +194,7 @@ function canLeave() {
 }
 function clearDetail() {
   clearPhotos();
+  picker.clear();
   stopSync();
   ++sequence;
   opening = stale = false;
@@ -328,7 +333,7 @@ function field(key) {
   let control;
   if (key === 'status') control = `<select ${attrs}>${options(model.customer.statuses, value)}</select>`;
   else if (['technician','tester'].includes(key)) control = `<select ${attrs}><option value="">Selecione</option>${options(model.personnel, value)}</select>`;
-  else if (key === 'components') control = `<input ${attrs} maxlength="2000" value="${safe(value)}" placeholder="Ex. capacitor C1, fusível F2">`;
+
   else control = `<textarea ${attrs} maxlength="2000" rows="3" placeholder="${key === 'notes' ? 'Informações adicionais' : 'Descreva o problema e o serviço executado'}">${safe(value)}</textarea>`;
   return `<label>${fieldNames[key]}${control}</label>`;
 }
@@ -349,8 +354,9 @@ function showRecord(result, section, message) {
   $('saveUnit').textContent = result.unit.serial + ' · ' + result.unit.type;
   showList();
   renderIdentity();
-  $('repair').innerHTML = `<div class="grid">${field('status')}${field('technician')}</div>${field('components')}
+  $('repair').innerHTML = `<div class="grid">${field('status')}${field('technician')}</div><div id="componentBox"></div>
     <div class="grid">${field('diagnosis')}${field('notes')}</div>`;
+  picker.mount(draft, editable('components'), updateDirty, () => !!active && !saving && !opening && !stale && !offline);
   const reading = (i, key, label, unit) => `<label class="number"><span class="sr">${label} do teste ${i+1}</span>
     <input name="${key}${i}" value="${safe(draft.tests[i][key])}" inputmode="decimal" placeholder="—"
       maxlength="16" ${model.rights.test ? '' : 'disabled'}><span>${unit}</span></label>`;
@@ -395,7 +401,7 @@ function renderHistory() {
   $('history').innerHTML = `<p>${safe(unit.id)} · ${safe(unit.serial)} · ${safe(unit.type)}</p>` +
     [current, ...history].map(r => `<details><summary>v${r.version} · ${date(r.at)} · ${safe(r.fields.status)}</summary>
       <p>${safe(r.actor)} · ${r.photos.length} foto(s)</p>
-      ${pairs([...Object.entries(fieldNames).map(([k,label]) => [label, r.fields[k]]),
+      ${pairs([...Object.entries(fieldNames).map(([k,label]) => [label, k==='components' ? componentSummary(r.fields) : r.fields[k]]),
         ...r.fields.tests.map((t,i) => ['Teste ' + (i+1), (t.voltage || '—') + ' Vdc / ' + (t.current || '—') + ' A'])])}
       </details>`).join('');
 }
@@ -485,6 +491,13 @@ $('refresh').onclick = () => { if (canLeave()) openUnit(active.unit.id, true); }
 $('editor').onsubmit = async e => {
   e.preventDefault();
   if (!dirty || saving || opening || stale || offline) return;
+  const quantity=picker.invalid();
+  if (quantity) {
+    switchPane('repair');
+    quantity.focus();
+    notice('Informe uma quantidade positiva. Para peças, use um número inteiro.', 'red');
+    return;
+  }
   const invalid = $('tests').querySelector('[aria-invalid=true]');
   if (invalid) {
     switchPane('tests');
@@ -496,6 +509,9 @@ $('editor').onsubmit = async e => {
   const fields = Object.fromEntries([...repairKeys,...testKeys]
     .filter(key => editable(key) && JSON.stringify(draft[key]) !== JSON.stringify(current.fields[key]))
     .map(key => [key,draft[key]]));
+  if (model.rights.repair && JSON.stringify(draft.componentItems)!==JSON.stringify(current.fields.componentItems)) {
+    fields.componentItems=draft.componentItems||[];
+  }
   stopSync();
   ++sequence;
   saving = true;

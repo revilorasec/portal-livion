@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="../livion-ui.css">
   <link rel="stylesheet" href="../livion-appearance.css">
   <script src="../livion-appearance.js" data-app="repairs"></script>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.mjs"></script>
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script type="module" src="./app.mjs?v=2"></script>
 </head>
 <body>
   <header class="mast">
@@ -113,5 +113,15 @@
     <img id="large" alt="Foto da peça">
     <p id="caption"></p>
   </dialog>
+<dialog id="componentDialog" aria-labelledby="componentHeading">
+  <div class="row"><h2 id="componentHeading">Componentes do Estoque</h2>
+    <button type="button" data-close aria-label="Fechar lista de componentes">×</button></div>
+  <input type="search" id="componentQuery" placeholder="Descrição, PN, código ou barras" autocomplete="off"
+     aria-label="Pesquisar componentes" autocapitalize="off" spellcheck="false" enterkeyhint="search" autofocus>
+  <div class="row"><span id="componentCount" role="status"></span>
+    <button type="button" id="reloadComponents">Atualizar</button></div>
+  <div id="componentResults" aria-label="Resultados da busca"></div>
+</dialog>
+
 </body>
 </html>
