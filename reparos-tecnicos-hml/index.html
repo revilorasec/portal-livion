@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="../livion-ui.css">
   <link rel="stylesheet" href="../livion-appearance.css">
   <script src="../livion-appearance.js" data-app="repairs"></script>
-  <link rel="stylesheet" href="./style.css?v=real1">
-  <script type="module" src="./app.mjs?v=real1"></script>
+  <link rel="stylesheet" href="./style.css?v=normal3">
+  <script type="module" src="./app.mjs?v=normal3"></script>
   <script type="module" src="./real/estoque.mjs?v=1"></script>
 </head>
 <body>
@@ -20,7 +20,7 @@
     <div class="wrap">
       <div class="brand" role="img" aria-label="Livion"></div>
       <div class="title"><h1>Reparos Técnicos</h1></div>
-      <span class="demo"><span data-icon="flask"></span>Homologação · Só a cópia será alterada</span>
+      <span class="demo"><span data-icon="flask"></span><span><time id="copyDate" hidden></time>Homologação · Só a cópia será alterada</span></span>
       <span id="profile"></span>
       <button type="button" id="syncNow" hidden aria-label="Verificar atualizações na cópia de homologação" title="Verificar atualizações na cópia de homologação">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></svg>

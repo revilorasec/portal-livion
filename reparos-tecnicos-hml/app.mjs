@@ -1,7 +1,7 @@
-import { componentPicker, componentSummary } from './componentes.mjs?v=real1';
-import { api, clearPhotos, inPortal, loadPhotos } from './portal.mjs?v=real1';
-import { binding, exactPair, filterUnits, locate, repairKeys, testKeys, validReading } from './domain.mjs?v=real1';
-import { setupMedia } from './media.mjs?v=real1';
+import { componentPicker, componentSummary } from './componentes.mjs?v=normal3';
+import { api, clearPhotos, inPortal, loadPhotos } from './portal.mjs?v=normal3';
+import { binding, exactPair, filterUnits, locate, repairKeys, testKeys, validReading } from './domain.mjs?v=normal3';
+import { setupMedia } from './media.mjs?v=normal3';
 
 const $ = id => document.getElementById(id);
 const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -50,8 +50,67 @@ const fieldNames = { status: 'Status', components: 'Componentes trocados', diagn
 const pairTitle = u => 'ID ' + (u.sourceId || '—') + ' · NF Claro ' + (u.invoice || '—');
 const describe = u => pairTitle(u) + ' · Serial ' + (u.serial || '—') + ' · ' + u.type;
 const blocked = new WeakMap();
+const driveRequests = new WeakMap();
+function photoCount() {
+  return new Set([...active.current.photos.map(p=>p.slot), ...(active.waiting || []), ...stage.map(p=>p.slot)]).size;
+}
+function reserved(slot) {
+  return active.pending.includes(slot) || active.waiting?.includes(slot);
+}
+function driveNotice() {
+  if (!active.waiting?.length) return '';
+  const tried = driveRequests.get(active) === 'tried';
+  return '<div class="driveNotice" role="status">' + (tried
+    ? '<span>Há fotos pendentes no Drive.</span><button type="button" data-retry-drive>Tentar de novo</button>'
+    : 'Buscando fotos no Drive…') + '</div>';
+}
+async function requestDrivePhotos(retry = false) {
+  const target = active;
+  if (stale || offline || !target?.waiting?.length || !target.tag) return;
+  const state = driveRequests.get(target);
+  if (state === 'loading' || state && !retry) return;
+  driveRequests.set(target, 'loading');
+  const banner = $('photos').querySelector('.driveNotice');
+  if (banner) banner.textContent = 'Buscando fotos no Drive…';
+  try {
+    const fresh = await api(recordPath(target.unit.id, target.tag) + '&imagens=1');
+    if (active !== target || stale || offline) return;
+    if (fresh.tag !== target.tag || !sameBinding(fresh.unit,target.unit) || fresh.locked !== target.locked)
+      return markStale();
+    const photos = fresh.current.photos;
+    const waiting = fresh.waiting || [];
+    const pending = fresh.pending;
+    const old = target.current.photos;
+    // Apenas vagas em espera podem receber novos arquivos. Não sobrepor prévias locais.
+    if (!old.every(p => photos.some(q => q.slot === p.slot && q.fileId === p.fileId)) ||
+        photos.some(p => pending.includes(p.slot) || waiting.includes(p.slot) ||
+          !target.waiting.includes(p.slot) && !old.some(q=>q.slot===p.slot)) ||
+        new Set(photos.map(p=>p.slot)).size !== photos.length ||
+        stage.some(p => pending.includes(p.slot) || waiting.includes(p.slot) || photos.some(q=>q.slot===p.slot)))
+      return markStale('O vínculo das fotos mudou. Confira a ficha antes de salvar.');
+    target.current.photos = photos;
+    Object.assign(target, {pending, waiting, issues:fresh.issues || []});
+  } catch (error) {
+    if (active !== target) return;
+    if ([401,403].includes(error.status)) return revoke();
+    if ([404,409].includes(error.status)) return markStale();
+  } finally {
+    driveRequests.set(target, 'tried');
+    const repaint = () => {
+      if (active !== target || stale || offline) return;
+      const y = window.scrollY;
+      renderPhotos();
+      $('tabs').querySelector('[aria-controls="photos"]').lastChild.textContent =
+        'Fotos ' + photoCount() + '/' + model.customer.slots;
+      if (pane === 'photos') window.scrollTo(0, y);
+    };
+    // Não revogar o endereço temporário de uma foto enquanto estiver ampliada.
+    if (active === target && $('viewer').open) $('viewer').addEventListener('close', repaint, {once:true});
+    else repaint();
+  }
+}
 function checkModel(data) {
-  if (data?.mode !== 'amostra' || !Array.isArray(data.units)) {
+  if (data?.mode !== 'amostra' || !Array.isArray(data.units) || data.units.some(u=>u.type!=='Normal')) {
     throw Object.assign(new Error('A cópia de homologação não está disponível.'), {status:403});
   }
   const counts = new Map(), ids = new Map();
@@ -68,6 +127,9 @@ function checkModel(data) {
       blocked.set(u, 'ID e NF Claro repetidos. Confira a origem.');
     }
   }
+  const stamp = $('copyDate');
+  stamp.hidden = data.origin !== 'lote' || !Number.isFinite(Date.parse(data.copiedAt));
+  stamp.textContent = stamp.hidden ? '' : 'Cópia de ' + date(data.copiedAt);
   return data;
 }
 
@@ -361,7 +423,7 @@ function field(key) {
   if (model.mode === 'consulta') return `<label>${fieldNames[key]}<textarea rows="2" readonly>${safe(value)}</textarea></label>`;
   const attrs = `name="${key}" ${editable(key) ? '' : 'disabled'}`;
   let control;
-  if (key === 'status') control = `<select ${attrs}>${options(model.customer.statuses, value)}</select>`;
+  if (key === 'status') control = `<select ${attrs}>${options(model.customer.statuses.includes(value) ? model.customer.statuses : [value,...model.customer.statuses], value)}</select>`;
   else if (['technician','tester'].includes(key)) control = `<select ${attrs}><option value="">Selecione</option>${options(model.personnel, value)}</select>`;
 
   else control = `<textarea ${attrs} maxlength="2000" rows="3" placeholder="${key === 'notes' ? 'Informações adicionais' : 'Descreva o problema e o serviço executado'}">${safe(value)}</textarea>`;
@@ -405,14 +467,14 @@ function showRecord(result, section, message) {
 
 function switchPane(next) {
   pane = next;
-  const total = active.current.photos.length + stage.length;
+  const total = photoCount();
   const items = [['repair', 'Reparo','repair'], ['tests','Testes','tests'],
     ['photos','Fotos ' + total + '/' + model.customer.slots,'camera'], ['history','Histórico','history']];
   $('tabs').innerHTML = items.map(([key, label, symbol]) => {
     $(key).hidden = pane !== key;
     return `<button type="button" aria-controls="${key}" aria-pressed="${pane === key}">${icon(symbol)}${label}</button>`;
   }).join('');
-  if (next === 'photos') loadPhotos(revoke);
+  if (next === 'photos') { loadPhotos(revoke); requestDrivePhotos(); }
 }
 $('tabs').onclick = e => {
   const button = e.target.closest('button');
@@ -444,11 +506,12 @@ function photoUrl(p) {
 function renderPhotos() {
   clearPhotos();
   const { pending, current, unit } = active;
+  const report = (active.issues || []).filter(x=>x.slot).map(x=>'<p class="red">Foto ' + safe(x.slot) + ' · ' + safe(x.detail) + '</p>').join('');
   if (stale || offline) {
     $('photos').textContent = 'Fotos ocultas até confirmar a versão e os vínculos. As imagens em preparação permanecem no rascunho.';
     return;
   }
-  $('photos').innerHTML = `<p>${safe(describe(unit))}</p><div class="slots">`
+  $('photos').innerHTML = `<p>${safe(describe(unit))}</p>${driveNotice()}${report}<div class="slots">`
     + Array.from({ length: model.customer.slots }, (_, n) => {
       const slot = n+1;
       const p = [...stage, ...current.photos].find(x => x.slot === slot);
@@ -456,10 +519,10 @@ function renderPhotos() {
         <img alt="Foto ${slot} · ${safe(describe(unit))}" ${p.data ? "src" : "hidden data-path"}="${safe(photoUrl(p))}">
         ${slot} · ${p.data ? 'Prévia' : 'Carregando…'}</button>
         ${p.data ? `<button type="button" data-remove="${slot}" class="plain">Remover</button>` : ''}</div>`;
-      const blocked = pending.includes(slot);
+      const blocked = reserved(slot);
       return `<button type="button" data-slot="${slot}" ${blocked || !model.rights.photo ? 'disabled' : ''}>
         ${icon(blocked ? 'alert':'camera')} Foto ${slot}
-        <small>${blocked ? 'Em conferência' : model.rights.photo ? 'Adicionar' : 'Sem foto'}</small></button>`;
+        <small>${active.waiting?.includes(slot) ? 'Reservada' : blocked ? 'Em conferência' : model.rights.photo ? 'Adicionar' : 'Sem foto'}</small></button>`;
     }).join('') + '</div>';
   if (pane === 'photos') loadPhotos(revoke);
 }
@@ -468,6 +531,8 @@ const capture = setupMedia(value => find(value, true), p => {
   if (!active || !sameBinding(p.binding,active.unit))
     return 'O atendimento mudou. Abra a peça novamente.';
   if (stage.some(x => x.data === p.data)) return 'Foto repetida. Escolha outra imagem.';
+  if (reserved(p.slot) || active.current.photos.some(x=>x.slot===p.slot))
+    return 'Posição reservada. Confira a ficha.';
   stage.push(p);
   renderPhotos();
   switchPane('photos');
@@ -476,7 +541,8 @@ const capture = setupMedia(value => find(value, true), p => {
 $('photos').onclick = e => {
   const data = e.target.closest('button')?.dataset;
   if (!data) return;
-  if (data.slot) capture(active.unit, +data.slot);
+  if ('retryDrive' in data) return requestDrivePhotos(true);
+  if (data.slot && !reserved(+data.slot)) capture(active.unit, +data.slot);
   if (data.remove) {
     stage = stage.filter(p => p.slot !== +data.remove);
     renderPhotos();
@@ -500,7 +566,8 @@ function notice(message, tone = '') {
 }
 function updateDirty() {
   dirty = Boolean(stage.length || JSON.stringify(draft) !== JSON.stringify(active.current.fields));
-  $('save').disabled = !dirty || saving || !!stale || offline;
+  $('save').disabled = !dirty || saving || !!stale || offline || !!active.locked;
+    if (active.locked) return notice('A origem mudou após o teste. A cópia anterior aguarda conferência.', 'red');
   if (stale) return notice(stale,'red');
   if (offline) return notice('Sem confirmação da base. Atualize para salvar.', 'red');
   const { repair, test, photo } = model.rights;
@@ -585,7 +652,7 @@ async function init() {
     $('report').hidden = !model.rights.review;
     $('count').textContent = model.issues.length;
     $('report').onclick = () => {
-      const kinds = { ausencia:'Ausência', duplicidade:'Duplicidade', ambiguidade:'Ambiguidade' };
+      const kinds = { ausencia:'Ausência', duplicidade:'Duplicidade', ambiguidade:'Ambiguidade', conflito:'Conflito' };
       $('issues').innerHTML = model.issues.map(x => {
         const row = model.units.find(u => u.id === x.id);
         const info = [row?.type, row?.serial && 'Serial ' + row.serial, x.slot && 'Foto ' + x.slot].filter(Boolean);
