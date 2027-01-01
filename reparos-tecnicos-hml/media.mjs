@@ -1,5 +1,5 @@
-import { startScanner, scanFile } from './scanner.mjs';
-import { binding } from './domain.mjs';
+import { startScanner, scanFile } from './scanner.mjs?v=real1';
+import { binding } from './domain.mjs?v=real1';
 
 const $ = id => document.getElementById(id);
 
@@ -116,8 +116,8 @@ export function setupMedia(onCode, onPhoto) {
     resetPreview();
     session = { binding: binding(unit), slot };
     $('captureTitle').textContent = 'Adicionar foto ' + slot;
-    capture.querySelector('.target').textContent = `${unit.id} · ${unit.serial} · ${unit.type}`;
-    $('attach').textContent = 'Confirmar foto de ' + unit.serial;
+    capture.querySelector('.target').textContent = `ID ${unit.sourceId} · NF Claro ${unit.invoice} · Serial ${unit.serial} · ${unit.type}`;
+    $('attach').textContent = 'Confirmar foto · ID ' + unit.sourceId + ' · NF Claro ' + unit.invoice;
     capture.showModal();
   };
 }

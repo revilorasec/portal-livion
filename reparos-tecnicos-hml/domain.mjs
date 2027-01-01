@@ -1,23 +1,37 @@
 export const repairKeys = ['status', 'components', 'diagnosis', 'notes', 'technician'];
 export const testKeys = ['tests', 'tester'];
-export const identifiers = ['id', 'sourceId', 'unitId', 'serial', 'equipment'];
-export const bindingKeys = ['id', 'sourceId', 'unitId', 'serial', 'client', 'type'];
+export const identifiers = ['sourceId', 'serial', 'equipment'];
+export const bindingKeys = ['id', 'sourceId', 'unitId', 'serial', 'client', 'type', 'invoice'];
 
 export function binding(unit) {
   return Object.fromEntries(bindingKeys.map(k => [k, unit[k]]));
 }
 
-// QR é um identificador exato, nunca uma URL para navegar nem um filtro parcial.
+// A pesquisa tolera termos parciais. A seleção automática requer o par exato.
+const value = v => String(v ?? '').trim();
+const single = (u,raw) => identifiers.some(k => value(u[k]) === raw);
+export function exactPair(unit, raw) {
+  if (typeof raw !== 'string') return false;
+  const parts = raw.split('|');
+  return parts.length === 2 && Boolean(parts[0] && parts[1])
+    && value(unit.sourceId) === parts[0] && value(unit.invoice) === parts[1] && !single(unit,raw);
+}
 export function locate(units, raw) {
   if (typeof raw !== 'string' || !raw.trim()) return [];
-  return units.filter(unit => identifiers.some(k => unit[k] === raw.trim()));
+  return units.filter(u => exactPair(u,raw) || single(u,raw));
 }
-
 export function filterUnits(units, raw) {
-  const normalize = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
-  const query = normalize(raw.trim());
-  return units.filter(u => [...identifiers,'invoice','document','partNumber','uf','description','location','type']
-    .some(k => normalize(u[k]).includes(query)));
+  const normalize = s => value(s).normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+  const query = value(raw);
+  if (!query) return units;
+  if (query.includes('|')) return locate(units,query);
+  const words = query.split(/\s+/);
+  if (words.length === 2) {
+    const matches = units.filter(u => value(u.sourceId) === words[0] && value(u.invoice) === words[1]);
+    if (matches.length) return matches;
+  }
+  const keys = [...identifiers,'invoice','document','partNumber','uf','description','location','type'];
+  return units.filter(u => words.every(w => keys.some(k => normalize(u[k]).includes(normalize(w)))));
 }
 
 export class Problem extends Error {

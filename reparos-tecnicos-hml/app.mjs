@@ -1,7 +1,7 @@
-import { componentPicker, componentSummary } from './componentes.mjs?v=2';
-import { api, clearPhotos, inPortal, loadPhotos } from './portal.mjs';
-import { binding, filterUnits, locate, repairKeys, testKeys, validReading } from './domain.mjs';
-import { setupMedia } from './media.mjs';
+import { componentPicker, componentSummary } from './componentes.mjs?v=real1';
+import { api, clearPhotos, inPortal, loadPhotos } from './portal.mjs?v=real1';
+import { binding, exactPair, filterUnits, locate, repairKeys, testKeys, validReading } from './domain.mjs?v=real1';
+import { setupMedia } from './media.mjs?v=real1';
 
 const $ = id => document.getElementById(id);
 const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -47,9 +47,33 @@ const picker=componentPicker({api,safe,revoke});
 const fieldNames = { status: 'Status', components: 'Componentes trocados', diagnosis: 'Descrição do defeito ou reparo',
   notes: 'Observações', technician: 'Funcionário que reparou', tester: 'Testador' };
 
+const pairTitle = u => 'ID ' + (u.sourceId || '—') + ' · NF Claro ' + (u.invoice || '—');
+const describe = u => pairTitle(u) + ' · Serial ' + (u.serial || '—') + ' · ' + u.type;
+const blocked = new WeakMap();
+function checkModel(data) {
+  if (data?.mode !== 'amostra' || !Array.isArray(data.units)) {
+    throw Object.assign(new Error('A cópia de homologação não está disponível.'), {status:403});
+  }
+  const counts = new Map(), ids = new Map();
+  const key = u => JSON.stringify([u.sourceId,u.invoice].map(v => String(v ?? '').trim()));
+  for (const u of data.units) {
+    const pair = key(u);
+    counts.set(pair, (counts.get(pair) || 0) + 1);
+    ids.set(u.id, (ids.get(u.id) || 0) + 1);
+  }
+  for (const u of data.units) {
+    if (!String(u.sourceId ?? '').trim() || !String(u.invoice ?? '').trim() || !u.id) {
+      blocked.set(u, 'Identificação incompleta. Confira a origem.');
+    } else if (counts.get(key(u)) > 1 || ids.get(u.id) > 1) {
+      blocked.set(u, 'ID e NF Claro repetidos. Confira a origem.');
+    }
+  }
+  return data;
+}
+
 function syncStatus(at) {
   const time = at && new Date(at).toLocaleTimeString('pt-BR');
-  const source = model?.mode === 'consulta' ? 'base da Claro' : 'base simulada';
+  const source = 'cópia de homologação';
   const label = time ? 'Última consulta à ' + source + ' às ' + time + '. Atualizar agora'
     : 'Falha ao consultar a base. Dados podem estar desatualizados. Tentar de novo';
   $('syncNow').hidden = false;
@@ -114,17 +138,18 @@ async function synchronize(force = false) {
     if (force) query.set('refresh', '1');
     const result = await api('?' + query);
     if (!current()) return false;
-    const next = result.unchanged ? model : result;
+    const next = result.unchanged ? model : checkModel(result);
     if (next.mode !== model.mode || JSON.stringify(next.rights) !== JSON.stringify(model.rights)) {
       revoke();
       return false;
     }
     const row = active && next.units.find(x => x.id === active.unit.id);
-    const changed = active && row?.tag !== active.tag;
-    const moved = row && !sameBinding(row,active.unit);
+    const moved = row && (blocked.has(row) || !sameBinding(row,active.unit));
+    const changed = active && (moved || row?.tag !== active.tag);
     let fresh;
     if (changed && row && !moved && !dirty && !$('capture').open) {
       fresh = await api(recordPath(row.id, row.tag));
+      if (!sameBinding(fresh.unit,row)) throw Error('Identificação alterada.');
       if (!current()) return false;
     }
     const recovered = offline;
@@ -146,7 +171,7 @@ async function synchronize(force = false) {
         clearDetail();
         showList('O atendimento saiu da base ou a identificação mudou. Confira a peça novamente.');
       } else if (fresh) {
-        showRecord(fresh, pane, 'Ficha atualizada pela base.');
+        showRecord(fresh, pane, 'Ficha atualizada na cópia de homologação.');
       }
     } else if (recovered && active) {
       renderPhotos();
@@ -183,10 +208,11 @@ function showList(message = '') {
   $('matches').textContent = rows.length + (rows.length === 1 ? ' atendimento' : ' atendimentos');
   $('listHint').hidden = !message && rows.length > 0;
   $('listHint').textContent = message || 'Nenhuma peça encontrada. Confira os identificadores e o filtro.';
-  $('list').innerHTML = rows.slice(0,listLimit).map(u => `<button data-id="${safe(u.id)}" aria-current="${active?.unit.id === u.id}">
-    <span class="row"><b>${safe(u.serial)}</b>${badge(u.status)}</span>
-    <span>${safe(u.description)}</span>
-    <small>${safe(model.mode === 'consulta' ? u.sourceId : u.id)} · ${safe(u.uf)} · ${u.type === 'Retrabalho' ? '<strong>Retrabalho</strong>' : 'Normal'} · ${safe(u.invoice ? 'NF ' + u.invoice : u.document)}</small>
+  $('list').innerHTML = rows.slice(0,listLimit).map((u,i) => `<button data-id="${i}" aria-current="${active?.unit.id === u.id}" ${blocked.has(u) ? 'disabled' : ''}>
+    <span class="row"><b>${safe(pairTitle(u))}</b>${badge(u.status)}</span>
+    <span>Serial ${safe(u.serial)} · ${safe(u.type)} · ${safe(u.uf)}</span>
+    <small>${safe(u.description)}</small>
+    ${blocked.has(u) ? '<small class="red">'+safe(blocked.get(u))+'</small>' : ''}
   </button>`).join('') + (rows.length > listLimit ? '<button type="button" data-more>Mostrar mais atendimentos</button>' : '');
 }
 function canLeave() {
@@ -216,13 +242,14 @@ async function find(raw, scan) {
   }
   const exact = locate(model.units, raw);
   $('filter').value = '';
-  $('search').value = scan && !exact.length ? '' : raw;
-  selectedIds = exact.length ? new Set(exact.map(u => u.id)) : null;
-  if (exact.length === 1) return openUnit(exact[0].id);
+  $('search').value = raw;
+  listLimit = 80;
+  selectedIds = scan || exact.length ? new Set(exact.map(u => u.id)) : null;
+  const [unit] = exact;
+  if (exact.length === 1 && exactPair(unit,raw) && !blocked.has(unit)) return openUnit(unit.id);
   clearDetail();
-  showList(exact.length ? 'Há mais de um atendimento. Confira o ID e o tipo de reparo.'
-    : scan ? 'QR não reconhecido. Leia o ID ou o serial exato da peça.'
-    : 'Escolha um atendimento pelo ID e serial. Nota, UF e part number são apenas filtros.');
+  showList(scan && !exact.length ? 'QR sem correspondência exata na cópia. Confira o ID e a NF Claro.'
+    : candidates().length ? 'Confira o ID e a NF Claro e escolha o atendimento.' : '');
 }
 function onFilter() {
   listLimit = 80;
@@ -245,7 +272,9 @@ $('list').onclick = e => {
     showList();
     return;
   }
-  if (button && canLeave()) openUnit(button.dataset.id);
+  if (!button || button.disabled || !canLeave()) return;
+  const row = candidates()[Number(button.dataset.id)];
+  if (row && !blocked.has(row)) openUnit(row.id);
 };
 function closeDetail() {
   clearDetail();
@@ -273,12 +302,13 @@ async function openUnit(id, reopen = false) {
   opening = true;
   const token = ++sequence;
   const before = active;
-  $('listHint').textContent = 'Abrindo ' + id + '…';
+  $('listHint').textContent = 'Conferindo ID e NF Claro…';
   $('listHint').hidden = false;
   $('editor').inert = true;
   try {
     const row = model.units.find(u => u.id === id);
-    const result = await api(recordPath(id, reopen ? null : row?.tag));
+    if (!row || blocked.has(row)) throw new Error('Confira o ID e a NF Claro antes de abrir.');
+    const result = await api(recordPath(id, reopen ? null : row.tag));
     if (token !== sequence || saving) return;
     if (!row || !sameBinding(result.unit,row) || (reopen && before && !sameBinding(result.unit,before.unit))) {
       if (dirty) {
@@ -315,12 +345,12 @@ function renderIdentity() {
   const { unit: u, current } = active;
   $('identity').innerHTML = `<div class="row head">
     <span class="chipIcon">${icon('chip')}</span>
-    <div class="equipment"><small>${safe(u.client)} · ${safe(model.mode === 'consulta' ? u.sourceId : u.id)}</small><h2>${safe(u.description)}</h2></div>
+    <div class="equipment"><small>${safe(u.client)} · ${safe(pairTitle(u))}</small><h2>${safe(u.description)}</h2></div>
     ${badge(current.fields.status)}</div>
     ${pairs([['Serial',u.serial],['Part number',u.partNumber],['Tipo de reparo',u.type],['Localização',u.location],
-      [u.invoice ? 'Nota fiscal' : 'Documento de envio',u.invoice || u.document],['UF',u.uf]])}
+      ['NF Claro',u.invoice],['UF',u.uf]])}
     <details><summary>${icon('lock')} Identificação · somente leitura</summary>
-    ${pairs([['ID da unidade',u.unitId],['Chave original',u.sourceId],['Nº do equipamento',u.equipment],
+    ${pairs([['ID Claro',u.sourceId],['Nº do equipamento',u.equipment],
       ['Documento de envio',u.document],['Recebimento',u.received?.split('-').reverse().join('/')],['Reparo anterior',u.previous]])}
     </details>`;
 }
@@ -351,7 +381,7 @@ function showRecord(result, section, message) {
   $('empty').hidden = true;
   $('detail').hidden = false;
   $('refresh').hidden = true;
-  $('saveUnit').textContent = result.unit.serial + ' · ' + result.unit.type;
+  $('saveUnit').textContent = pairTitle(result.unit);
   showList();
   renderIdentity();
   $('repair').innerHTML = `<div class="grid">${field('status')}${field('technician')}</div><div id="componentBox"></div>
@@ -398,7 +428,7 @@ function renderHistory() {
     $('history').textContent = 'Somente a ficha atual está disponível nesta consulta. O histórico da origem foi preservado.';
     return;
   }
-  $('history').innerHTML = `<p>${safe(unit.id)} · ${safe(unit.serial)} · ${safe(unit.type)}</p>` +
+  $('history').innerHTML = `<p>${safe(describe(unit))}</p>` +
     [current, ...history].map(r => `<details><summary>v${r.version} · ${date(r.at)} · ${safe(r.fields.status)}</summary>
       <p>${safe(r.actor)} · ${r.photos.length} foto(s)</p>
       ${pairs([...Object.entries(fieldNames).map(([k,label]) => [label, k==='components' ? componentSummary(r.fields) : r.fields[k]]),
@@ -409,7 +439,7 @@ function renderHistory() {
 function photoUrl(p) {
   const u = active.unit;
   return p.data ? 'data:image/jpeg;base64,' + p.data :
-    `/api/repairs/${encodeURIComponent(u.id)}/photos/${p.slot}?` + new URLSearchParams({ serial: u.serial, file:p.fileId });
+    `/api/repairs/${encodeURIComponent(u.id)}/photos/${p.slot}?` + new URLSearchParams({ serial:u.serial, file:p.fileId, invoice:u.invoice, sourceId:u.sourceId });
 }
 function renderPhotos() {
   clearPhotos();
@@ -418,12 +448,12 @@ function renderPhotos() {
     $('photos').textContent = 'Fotos ocultas até confirmar a versão e os vínculos. As imagens em preparação permanecem no rascunho.';
     return;
   }
-  $('photos').innerHTML = `<p>${safe(unit.serial)} · ${safe(unit.id)} · ${safe(unit.type)}</p><div class="slots">`
+  $('photos').innerHTML = `<p>${safe(describe(unit))}</p><div class="slots">`
     + Array.from({ length: model.customer.slots }, (_, n) => {
       const slot = n+1;
       const p = [...stage, ...current.photos].find(x => x.slot === slot);
       if (p) return `<div><button class="thumb" type="button" data-view="${slot}" ${p.data ? "" : "disabled"}>
-        <img alt="Foto ${slot} · ${safe(unit.serial)}" ${p.data ? "src" : "hidden data-path"}="${safe(photoUrl(p))}">
+        <img alt="Foto ${slot} · ${safe(describe(unit))}" ${p.data ? "src" : "hidden data-path"}="${safe(photoUrl(p))}">
         ${slot} · ${p.data ? 'Prévia' : 'Carregando…'}</button>
         ${p.data ? `<button type="button" data-remove="${slot}" class="plain">Remover</button>` : ''}</div>`;
       const blocked = pending.includes(slot);
@@ -435,7 +465,7 @@ function renderPhotos() {
 }
 const capture = setupMedia(value => find(value, true), p => {
   if (stale || offline) return 'Confirme a versão da ficha antes de anexar fotos.';
-  if (!active || p.binding.id !== active.unit.id || p.binding.serial !== active.unit.serial)
+  if (!active || !sameBinding(p.binding,active.unit))
     return 'O atendimento mudou. Abra a peça novamente.';
   if (stage.some(x => x.data === p.data)) return 'Foto repetida. Escolha outra imagem.';
   stage.push(p);
@@ -455,12 +485,12 @@ $('photos').onclick = e => {
   }
   if (data.view && active) {
     const p = [...stage,...active.current.photos].find(x => x.slot === +data.view);
-    $('photoTitle').textContent = 'Foto ' + p.slot + ' · ' + active.unit.serial;
+    $('photoTitle').textContent = 'Foto ' + p.slot + ' · ' + pairTitle(active.unit);
     const target = e.target.closest('button');
     const source = target.querySelector('img')?.getAttribute('src');
     if (!source || target.disabled || stale || offline) return;
     $('large').src = source;
-    $('caption').textContent = [active.unit.id, active.unit.type, p.source || 'Prévia local', p.path].filter(Boolean).join(' · ');
+    $('caption').textContent = [describe(active.unit), p.data ? 'Prévia local' : p.source].filter(Boolean).join(' · ');
     $('viewer').showModal();
   }
 };
@@ -512,6 +542,7 @@ $('editor').onsubmit = async e => {
   if (model.rights.repair && JSON.stringify(draft.componentItems)!==JSON.stringify(current.fields.componentItems)) {
     fields.componentItems=draft.componentItems||[];
   }
+  if (!confirm('Salvar na cópia de homologação?\n' + describe(unit) + '\nA base da Claro não será alterada.')) return;
   stopSync();
   ++sequence;
   saving = true;
@@ -521,7 +552,11 @@ $('editor').onsubmit = async e => {
   try {
     const result = await api('/' + encodeURIComponent(unit.id), { binding: binding(unit), version: current.version, tag:active.tag, fields, photos: stage });
     if (!model) return;
-    showRecord(result, pane, 'Claro simulada · v' + result.current.version + ' salva');
+    if (!sameBinding(result.unit,unit)) {
+      markStale('Não foi possível confirmar o atendimento salvo. Confira o ID e a NF Claro.');
+      return;
+    }
+    showRecord(result, pane, 'Cópia salva · ' + pairTitle(unit) + ' · v' + result.current.version);
   } catch (error) {
     if (!model) return;
     if (error.status === 409 || error.status === 404) markStale(error.message);
@@ -542,12 +577,8 @@ $('editor').onsubmit = async e => {
 
 async function init() {
   try {
-    model = await api();
+    model = checkModel(await api());
     syncStatus(model.checkedAt);
-    if (model.mode === 'consulta') {
-      document.querySelector('.demo').textContent = 'Somente leitura';
-      document.querySelector('.footnote').textContent = 'Base da Claro em consulta. Imagens aguardam conferência de vínculos.';
-    }
     $('profile').innerHTML = icon('user') + safe(model.profile);
     $('client').innerHTML = model.clients.map(c => `<option ${!c.enabled ? 'disabled' : ''}>${safe(c.name)}${c.enabled ? '' : ' · Em preparação'}</option>`).join('');
     $('filter').innerHTML = '<option value="">Todos os status</option>' + options(model.customer.statuses);
@@ -557,17 +588,17 @@ async function init() {
       const kinds = { ausencia:'Ausência', duplicidade:'Duplicidade', ambiguidade:'Ambiguidade' };
       $('issues').innerHTML = model.issues.map(x => {
         const row = model.units.find(u => u.id === x.id);
-        const info = [x.sourceId, row?.type, row?.serial, x.slot && 'Foto ' + x.slot].filter(Boolean);
-        return `<div><strong>${kinds[x.kind]} · ${safe(x.id || 'Sem atendimento')}</strong>
+        const info = [row?.type, row?.serial && 'Serial ' + row.serial, x.slot && 'Foto ' + x.slot].filter(Boolean);
+        return `<div><strong>${kinds[x.kind]} · ${safe(pairTitle(row || x))}</strong>
           <p>${safe(info.join(' · '))}</p>${safe(x.detail)}
-          <p><small>${safe([x.source, x.path].filter(Boolean).join('/'))}</small></p></div>`;
+          <p><small>${safe(x.source)}</small></p></div>`;
       }).join('') || 'Sem pendências.';
       $('audit').showModal();
     };
     $('init').hidden = true;
     $('workspace').hidden = false;
     showList();
-    if (model.units.length && !small.matches) await openUnit(model.units[0].id);
+
   } catch (error) {
     $('init').textContent = error.message;
     const retry = document.createElement('button');

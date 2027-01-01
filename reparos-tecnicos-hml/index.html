@@ -11,18 +11,18 @@
   <link rel="stylesheet" href="../livion-ui.css">
   <link rel="stylesheet" href="../livion-appearance.css">
   <script src="../livion-appearance.js" data-app="repairs"></script>
-  <link rel="stylesheet" href="./style.css?v=2">
-  <script type="module" src="./app.mjs?v=2"></script>
-  <script type="module" src="./conferencia/homologacao.mjs?v=2"></script>
+  <link rel="stylesheet" href="./style.css?v=real1">
+  <script type="module" src="./app.mjs?v=real1"></script>
+  <script type="module" src="./real/estoque.mjs?v=1"></script>
 </head>
 <body>
   <header class="mast">
     <div class="wrap">
       <div class="brand" role="img" aria-label="Livion"></div>
       <div class="title"><h1>Reparos Técnicos</h1></div>
-      <span class="demo"><span data-icon="flask"></span>Homologação · Dados fictícios</span>
+      <span class="demo"><span data-icon="flask"></span>Homologação · Só a cópia será alterada</span>
       <span id="profile"></span>
-      <button type="button" id="syncNow" hidden aria-label="Verificar atualizações na base simulada" title="Verificar atualizações na base simulada">
+      <button type="button" id="syncNow" hidden aria-label="Verificar atualizações na cópia de homologação" title="Verificar atualizações na cópia de homologação">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></svg>
         <span id="syncState"></span>
       </button>
@@ -43,19 +43,20 @@
           <div class="find">
             <div class="row"><h2>Localizar peça</h2><div class="scanAction"><button class="action" id="scan"><span data-icon="qr"></span>Ler QR code</button></div></div>
             <form id="searchForm" role="search">
-              <input type="search" id="search" aria-label="Buscar peça" placeholder="ID, serial, part number ou nota" maxlength="160" autocomplete="off" enterkeyhint="search">
+              <input type="search" id="search" aria-label="Buscar peça" placeholder="ID, NF Claro, serial ou PN" autocapitalize="off" spellcheck="false" aria-describedby="searchHelp" maxlength="160" autocomplete="off" enterkeyhint="search">
               <button type="submit" aria-label="Buscar peça"><span data-icon="search"></span></button>
             </form>
+            <p id="searchHelp">Para localizar uma passagem, digite o ID e a NF Claro separados por espaço.</p>
             <div class="row summary"><span id="matches" aria-live="polite"></span>
               <select id="filter" aria-label="Filtrar por status"></select>
             </div>
           </div>
           <div id="listHint" role="status" hidden></div>
           <div id="list"></div>
-          <p class="footnote">As alterações ficam salvas na homologação. Use somente dados e fotos fictícios.</p>
+          <p class="footnote">A cópia de homologação é independente. Salvar aqui não altera a base da Claro.</p>
         </aside>
         <div id="right">
-          <div class="panel empty" id="empty" hidden><span data-icon="search"></span><h2>Selecione uma peça</h2><p>Confira o serial e o tipo de reparo antes de abrir o atendimento.</p></div>
+          <div class="panel empty" id="empty"><span data-icon="search"></span><h2>Selecione uma peça</h2><p>Confira o ID e a NF Claro. Um serial pode ter mais de uma passagem.</p></div>
           <article id="detail" class="panel" hidden>
             <div id="identity"></div>
             <form id="editor" autocomplete="off">
@@ -85,7 +86,7 @@
   </main>
   <dialog id="audit" aria-labelledby="auditTitle">
     <div class="row"><h2 id="auditTitle">Conferência de fotos</h2><button aria-label="Fechar" data-close><span data-icon="x"></span></button></div>
-    <p>Casos fictícios retidos para revisão. Nenhuma imagem com vínculo incerto é exibida.</p>
+    <p>Vínculos para conferência. Nenhuma imagem com vínculo incerto é exibida.</p>
     <div id="issues"></div>
   </dialog>
   <dialog id="scanner" aria-labelledby="scanTitle">
@@ -96,12 +97,12 @@
       <button id="chooseQr" class="action"><span data-icon="image"></span>Escolher imagem</button>
     </div>
     <input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp" hidden>
-    <details><summary>QR para teste</summary><img src="./tests/scanner-qr.png" width="172" height="172" alt="QR fictício do atendimento RT-1002"><p>RT-1002 · Serial CL-48202</p></details>
+    <p>Somente o QR com ID e NF Claro juntos abre a ficha diretamente. Se aparecer a lista, confira a nota.</p>
   </dialog>
   <dialog id="capture" aria-labelledby="captureTitle">
     <div class="row"><h2 id="captureTitle">Adicionar foto</h2><button aria-label="Fechar" data-close><span data-icon="x"></span></button></div>
     <p class="target"></p>
-    <p>A imagem ficará salva na homologação. Use somente fotos fictícias e confira o serial.</p>
+    <p>Confira o ID, a NF Claro e o serial. Esta foto ficará apenas na cópia.</p>
     <div class="row"><button class="action" id="take"><span data-icon="camera"></span>Fotografar</button><button id="browse"><span data-icon="image"></span>Galeria</button></div>
     <input type="file" id="cameraFile" accept="image/*" capture="environment" hidden>
     <input type="file" id="galleryFile" accept="image/*" hidden>

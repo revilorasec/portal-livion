@@ -70,13 +70,16 @@ async function confirmedImage(path, bytes, type) {
   if (!bytes.byteLength || bytes.byteLength > 3 * 1024 ** 2) throw Error();
   const ref = new URL(path, location.origin);
   const file = ref.searchParams.get('file');
-  const demo = file === 'demonstracao' && ref.pathname === '/api/repairs/RT-1002/photos/1'
-    && ref.searchParams.get('serial') === 'CL-48202';
-  if (demo ? !['image/svg+xml', 'text/plain'].includes(type) : type !== 'image/jpeg') throw Error();
+  if (type !== 'image/jpeg' || !/^[a-f0-9]{64}$/.test(file || '')) throw Error();
+  for (const key of ['file','serial','sourceId','invoice']) {
+    if (ref.searchParams.getAll(key).length !== 1 || !ref.searchParams.get(key)?.trim()) throw Error();
+  }
+  const data = new Uint8Array(bytes);
+  if (data[0] !== 255 || data[1] !== 216 || data[2] !== 255) throw Error();
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   const digest = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
-  if (digest !== (demo ? '8dd2c61fdfa0bf60aca2977744fb4bf60f5a23dcf174bf25c6c2d24bf852294f' : file)) throw Error();
-  return new Blob([bytes], {type: demo ? 'image/svg+xml' : 'image/jpeg'});
+  if (digest !== file) throw Error();
+  return new Blob([bytes], {type:'image/jpeg'});
 }
 export function clearPhotos() {
   controller?.abort();
