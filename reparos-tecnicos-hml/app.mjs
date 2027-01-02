@@ -1,7 +1,7 @@
-import { componentPicker, componentSummary } from './componentes.mjs?v=normal3';
-import { api, clearPhotos, inPortal, loadPhotos } from './portal.mjs?v=normal3';
-import { binding, exactPair, filterUnits, locate, repairKeys, testKeys, validReading } from './domain.mjs?v=normal3';
-import { setupMedia } from './media.mjs?v=normal3';
+import { componentPicker, componentSummary } from './componentes.mjs?v=normal4';
+import { api, clearPhotos, inPortal, loadPhotos } from './portal.mjs?v=normal4';
+import { binding, exactPair, filterUnits, locate, repairKeys, testKeys, validReading } from './domain.mjs?v=normal4';
+import { setupMedia } from './media.mjs?v=normal4';
 
 const $ = id => document.getElementById(id);
 const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -272,7 +272,7 @@ function showList(message = '') {
   $('listHint').textContent = message || 'Nenhuma peça encontrada. Confira os identificadores e o filtro.';
   $('list').innerHTML = rows.slice(0,listLimit).map((u,i) => `<button data-id="${i}" aria-current="${active?.unit.id === u.id}" ${blocked.has(u) ? 'disabled' : ''}>
     <span class="row"><b>${safe(pairTitle(u))}</b>${badge(u.status)}</span>
-    <span>Serial ${safe(u.serial)} · ${safe(u.type)} · ${safe(u.uf)}</span>
+    <span>Serial ${safe(u.serial)} · ${safe(u.type)} · ${safe(u.uf)}${Number.isInteger(u.photoCount) ? ' · ' + (u.photoCount === 1 ? '1 foto' : u.photoCount + ' fotos') : ''}</span>
     <small>${safe(u.description)}</small>
     ${blocked.has(u) ? '<small class="red">'+safe(blocked.get(u))+'</small>' : ''}
   </button>`).join('') + (rows.length > listLimit ? '<button type="button" data-more>Mostrar mais atendimentos</button>' : '');

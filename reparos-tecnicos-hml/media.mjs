@@ -1,5 +1,5 @@
-import { startScanner, scanFile } from './scanner.mjs?v=normal3';
-import { binding } from './domain.mjs?v=normal3';
+import { startScanner, scanFile } from './scanner.mjs?v=normal4';
+import { binding } from './domain.mjs?v=normal4';
 
 const $ = id => document.getElementById(id);
 
